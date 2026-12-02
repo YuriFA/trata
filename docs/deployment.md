@@ -7,8 +7,8 @@ push — decided 2026-08-30). The stack joins the VPS's shared Traefik
 gateway and publishes no host ports of its own.
 
 ```
-client → https://<subdomain>
-       → Traefik gateway (~/gateway, ports 80/443, TLS + Let's Encrypt)
+client → https://<subdomain> (Cloudflare edge: client TLS terminates here)
+       → Traefik gateway (~/gateway, ports 80/443, Cloudflare Origin Certificate)
          ├─ Host(<sub>) && PathPrefix(/api/) → api container :8080
          └─ Host(<sub>)                       → web container (nginx) :80
                                                   └─ db (postgres) :5432, internal only
@@ -34,15 +34,20 @@ client → https://<subdomain>
 
 - A VPS with Docker + the compose plugin installed.
 - The shared Traefik gateway running at `~/gateway` on the external
-  `web` network, owning ports 80/443.
+  `web` network, owning ports 80/443. The gateway terminates TLS with a
+  Cloudflare Origin Certificate (valid until 2041) declared in its
+  dynamic config; ACME / Let's Encrypt is not used. Sites only opt into
+  TLS (`tls=true`) - they never name a certificate resolver.
   **Fresh VPS where the gateway is not up yet?** Set it up first — the
   gateway must own 80/443 before any site joins. Follow the zvonok
   plan (`zvonok/docs/traefik-migration-plan.md`, "Set Up Traefik
-  Gateway" + "Execution Order on VPS"): `docker network create web`,
-  prepare `~/gateway` (compose + `.env` with `ACME_EMAIL`,
-  `acme.json` chmod 600), `docker compose up -d`. Joining an
-  already-running gateway is a no-op for ports.
-- A DNS A record `<subdomain> → VPS IP`.
+  Gateway" + "Execution Order on VPS") for the bring-up sequence:
+  `docker network create web`, prepare `~/gateway` (compose, `.env`, and
+  the dynamic config carrying the origin certificate and key),
+  `docker compose up -d`. Joining an already-running gateway is a no-op
+  for ports.
+- A DNS record `<subdomain> → VPS IP` proxied through Cloudflare (that is
+  where client TLS terminates).
 - GitHub repo secrets for deploys: `VPS_HOST`, `VPS_USER`,
   `VPS_SSH_KEY` (the SSH deploy key).
 - A GitHub classic PAT with `read:packages` for VPS pulls (goes in the
@@ -80,8 +85,10 @@ IMAGE_TAG=main docker compose -f docker-compose.prod.yml pull
 IMAGE_TAG=main docker compose -f docker-compose.prod.yml up -d
 ```
 
-The gateway provisions the Let's Encrypt certificate on the first
-HTTPS request to the subdomain — nothing to do on this side.
+TLS needs nothing on this side: Cloudflare terminates client TLS, and
+the gateway already serves the subdomain with its Cloudflare Origin
+Certificate (dynamic config, valid until 2041). The stack's routers only
+opt into TLS (`tls=true`) - no certificate resolver, no ACME.
 
 ### Verify the trusted-proxy subnet (right after first boot)
 
