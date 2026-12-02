@@ -11,10 +11,12 @@ runbook.
 ### Requirement: Edge routing behind the shared gateway
 
 The production stack SHALL join the VPS's shared Docker network and be
-routed by its Traefik gateway on the project's subdomain: requests to
-`/api/*` SHALL reach the API service, all other paths SHALL reach the web
-static service. TLS termination and certificates SHALL remain the gateway's
-responsibility; the stack SHALL NOT publish host ports.
+routed by its Traefik gateway on the project's subdomain: `/api/*` SHALL
+reach the API service, all other paths the web static service. TLS SHALL
+be the gateway's responsibility, terminated with the Cloudflare Origin
+Certificate declared in its dynamic config; ACME SHALL NOT be used, and
+the stack's routers SHALL enable TLS without naming a certificate
+resolver. The stack SHALL NOT publish host ports.
 
 #### Scenario: API path reaches the backend
 
@@ -28,9 +30,17 @@ responsibility; the stack SHALL NOT publish host ports.
 
 #### Scenario: Certificate is issued by the gateway
 
-- **WHEN** the subdomain is first requested over HTTPS
-- **THEN** the shared gateway provisions the certificate and the stack's
-  own services never terminate TLS
+- **WHEN** the subdomain is requested over HTTPS
+- **THEN** the certificate the gateway presents on the origin leg is the
+  Cloudflare Origin Certificate from its dynamic config (nothing is
+  provisioned on request), and the stack's own services never terminate TLS
+
+#### Scenario: No ACME and no certificate resolver
+
+- **WHEN** the gateway's configuration and the stack's router labels are
+  inspected
+- **THEN** no ACME certificate resolver is declared and the stack's routers
+  enable TLS through `tls=true` alone, naming no `certresolver`
 
 ### Requirement: Web image serves the built PWA
 
