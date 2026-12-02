@@ -1,8 +1,11 @@
 # docker-compose.prod.yml — production stack on the VPS.
 #
-# Runs behind the shared Traefik gateway (~/gateway): Traefik owns host
-# ports 80/443 and terminates TLS; this stack joins the external `web`
-# network and publishes no host ports of its own.
+# Runs behind Cloudflare and the shared Traefik gateway (~/gateway):
+# Cloudflare terminates client TLS, Traefik owns host ports 80/443 and
+# serves the Cloudflare Origin Certificate from its dynamic config. This
+# stack joins the external `web` network, publishes no host ports of its
+# own, and its routers only opt into TLS (`tls=true`) - no certresolver
+# (ACME / Let's Encrypt is not used).
 #
 # Usage (VPS, ~/expense-tracker with a filled-in .env — see
 # .env.production.example):
@@ -101,7 +104,9 @@ services:
       - "traefik.http.routers.expense-api.rule=Host(`${SITE_ADDRESS:?set in .env}`) && PathPrefix(`/api/`)"
       - "traefik.http.routers.expense-api.priority=100"
       - "traefik.http.routers.expense-api.entrypoints=websecure"
-      - "traefik.http.routers.expense-api.tls.certresolver=le"
+      # TLS only: the certificate is the gateway's (Cloudflare Origin
+      # Certificate in its dynamic config) - no certresolver / ACME.
+      - "traefik.http.routers.expense-api.tls=true"
       - "traefik.http.services.expense-api.loadbalancer.server.port=8080"
 
   web:
@@ -132,7 +137,7 @@ services:
       - "traefik.http.routers.expense-web.rule=Host(`${SITE_ADDRESS:?set in .env}`)"
       - "traefik.http.routers.expense-web.priority=1"
       - "traefik.http.routers.expense-web.entrypoints=websecure"
-      - "traefik.http.routers.expense-web.tls.certresolver=le"
+      - "traefik.http.routers.expense-web.tls=true"
       - "traefik.http.services.expense-web.loadbalancer.server.port=80"
 
   # Nightly gzipped pg_dump into the backups volume with retention
