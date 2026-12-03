@@ -93,8 +93,11 @@ None.
   mirror.
 - `planned-payments`: adds the normalized monthly total of a plan set
   (monthly as-is, yearly / 12, weekly x 52/12, daily x 365/12, rounded
-  half-up per plan).
+  half-up per plan) and rewords the sync-participation scenario that named
+  the mobile app as the offline device.
 - `app-version`: removes the mobile build-version requirement.
+- `debts`: the sync-participation scenario no longer names the mobile app as
+  the offline device (wording only).
 - `web-screens`: replaces "Mobile parity principle" (mobile app as the
   reference for the shared feature set) with a single responsive
   interface principle (one codebase, two layouts by viewport, web-native

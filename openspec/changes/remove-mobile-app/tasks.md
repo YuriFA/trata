@@ -21,8 +21,8 @@
 
 ## 4. Specs
 
-- [ ] 4.1 Edit the main specs' Purpose directly (not deltas): `openspec/specs/analytics/spec.md` ("on mobile" → the web app), `openspec/specs/sync-protocol/spec.md` ("the mobile app's local database" → "a client's local database"); verify `openspec validate remove-mobile-app --type change --strict` and `openspec validate --specs` pass.
-- [ ] 4.2 Update `openspec/config.yaml` project context: one client, drop `apps/mobile/` from the repository list, drop the "Mobile is in active development" status sentence and the "two clients" sentence, drop "mobile" from the money-invariant wording and from the AGENTS.md file list; verify `openspec status --change remove-mobile-app --json` still resolves.
+- [x] 4.1 Edit the main specs' Purpose directly (not deltas): `openspec/specs/analytics/spec.md` ("on mobile" → the web app), `openspec/specs/sync-protocol/spec.md` ("the mobile app's local database" → "a client's local database"); verify `openspec validate remove-mobile-app --type change --strict` and `openspec validate --specs` pass.
+- [x] 4.2 Update `openspec/config.yaml` project context: one client, drop `apps/mobile/` from the repository list, drop the "Mobile is in active development" status sentence and the "two clients" sentence, drop "mobile" from the money-invariant wording and from the AGENTS.md file list; verify `openspec status --change remove-mobile-app --json` still resolves.
 
 ## 5. Documentation and ADR
 

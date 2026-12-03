@@ -2,9 +2,9 @@
 
 ## Purpose
 The web app's screen inventory and navigation contract: which screens
-exist, how users reach them, and the parity principle that every domain
-action available on mobile for the shared feature set is available on the
-web with web-native presentation.
+exist, how users reach them, and the responsive-interface principle that the
+same domain actions are available on every viewport with web-native
+presentation (the web app is the product's single client).
 
 ## Requirements
 

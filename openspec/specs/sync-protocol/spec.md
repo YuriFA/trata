@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Reliable eventual synchronization between the mobile app's local database
+Reliable eventual synchronization between a client device's local database
 and the REST backend: batched push of pending operations, incremental pull
 from a transactional server change-log, persistent idempotency, explicit
 conflict handling with user-visible resolution, and the

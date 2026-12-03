@@ -15,19 +15,18 @@ context: |
   account listing. Apps are ruble-only over the multi-currency-ready
   contract.
   Domain entities: User, Account, Category, Transaction.
-  One backend serves two clients of the same product: a Vue 3 web app
-  and a React Native (Expo) mobile app.
+  One backend serves one client: a Vue 3 web app shipped as a
+  local-first PWA (ADR-0009).
 
   REPOSITORY:
   backend/       Go API (Gin + sqlc + Postgres)
-  apps/web/      Vue 3 + Vite (Feature-Sliced Design)
-  apps/mobile/   React Native + Expo (FSD + Expo Router)
+  apps/web/      Vue 3 + Vite (Feature-Sliced Design, local-first PWA)
   packages/      shared platform-agnostic TS: api, dates, local-data, money, i18n; css: tokens
 
-  STATUS (brief): backend and web are complete and tested; the web app
-  uses the existing API (online-first). Mobile is in active development,
-  offline-first: local SQLite + sync engine are integrated with the
-  backend (session auth + sync push/pull); i18n wiring pending.
+  STATUS (brief): backend and web are complete and tested. The web app is
+  local-first (SQLite-WASM over OPFS via @trata/local-data in a worker,
+  anonymous-first) and reaches the backend only through the sync engine
+  (session auth + sync push/pull) and the auth/household control plane.
 
   ARCHITECTURE:
   - docs/api/openapi.yaml is the source of truth for the HTTP API
@@ -37,7 +36,7 @@ context: |
   - openspec/specs/ describe current product/domain behavior;
     openspec/changes/ hold proposed changes.
   - Shared packages stay platform-agnostic (fetch-family APIs only; no
-    DOM/Vue/RN imports in packages/*).
+    DOM/Vue imports in packages/*).
 
   GLOBAL INVARIANTS:
   - Money is int64 minor units (divisor 100) at persistence/transport/
@@ -57,8 +56,8 @@ context: |
     an explicit product decision in an OpenSpec change.
   - Do not mistake a technical implementation for a product requirement.
 
-  Deeper info: AGENTS.md files (root + backend/, apps/web/, apps/mobile/)
-  for HOW to work in the repo; openspec/specs/ for domain behavior;
+  Deeper info: AGENTS.md files (root + backend/, apps/web/) for HOW to
+  work in the repo; openspec/specs/ for domain behavior;
   docs/architecture/overview.md for the architecture map;
   docs/assumptions.md for open decisions; docs/technical-debt.md for
   known problems.

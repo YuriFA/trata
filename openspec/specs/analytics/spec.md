@@ -1,6 +1,6 @@
 ## Purpose
 
-Period-scoped spending and income insight on mobile: category distribution
+Period-scoped spending and income insight in the web app: category distribution
 of expenses and income over a selected week, month, or year, rendered as
 donut charts with legends and per-category breakdowns, computed entirely
 from the user's local data.
