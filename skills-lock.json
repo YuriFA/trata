@@ -1,35 +1,11 @@
 {
   "version": 1,
   "skills": {
-    "react-native-best-practices": {
-      "source": "callstackincubator/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/react-native-best-practices/SKILL.md",
-      "computedHash": "abdbb7fc34ad739420fe43632e0baa1d646a01d097c6905211aa8b5b41957bf1"
-    },
     "superdesign": {
       "source": "superdesigndev/superdesign-skill",
       "sourceType": "github",
       "skillPath": "skills/superdesign/SKILL.md",
       "computedHash": "f782f8776dbf7277cea88d77ea6dfc35bc0437b02a094ef79bbcfc716ef8c567"
-    },
-    "uniwind": {
-      "source": "uni-stack/uniwind",
-      "sourceType": "github",
-      "skillPath": "skills/uniwind/SKILL.md",
-      "computedHash": "8291adec0479f0713dd23ad3cfee0985515d21eb1e4e5f333c1fb1ba60028b46"
-    },
-    "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355"
-    },
-    "vercel-react-native-skills": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/react-native-skills/SKILL.md",
-      "computedHash": "4012750a5ccbe064ca04af3835d5d1b011979d2d09d9b6df1c8128fac58e0a66"
     }
   }
 }

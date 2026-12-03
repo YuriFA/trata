@@ -34,7 +34,7 @@
 
 ## 6. Skills
 
-- [ ] 6.1 Remove `.agents/skills/{react-native-best-practices,uniwind,vercel-react-best-practices,vercel-react-native-skills}`, delete their entries from `skills-lock.json`, and recreate `.zcode/skills` with the symlink loop documented in the root `AGENTS.md`; verify `ls -l .zcode/skills` lists only `superdesign` as a valid symlink and `skills-lock.json` has the matching single entry.
+- [x] 6.1 Remove `.agents/skills/{react-native-best-practices,uniwind,vercel-react-best-practices,vercel-react-native-skills}`, delete their entries from `skills-lock.json`, and recreate `.zcode/skills` with the symlink loop documented in the root `AGENTS.md`; verify `ls -l .zcode/skills` lists only `superdesign` as a valid symlink and `skills-lock.json` has the matching single entry.
 
 ## 7. Verification
 
