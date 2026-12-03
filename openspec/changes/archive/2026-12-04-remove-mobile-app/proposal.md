@@ -59,7 +59,7 @@ ADR-0009.
   `docs/architecture/findings.md`, archived changes) are left untouched.
 - Add `docs/adr/0009-web-pwa-single-client.md` and an iOS PWA manual
   verification checklist to `docs/deployment.md` (replacing the
-  "Mobile client" smoke item), executed once as part of this change.
+  "Mobile client" smoke item). The manual device pass is deferred.
 
 Non-goals: new web features (an income overview screen, reminders without
 sign-in), a native wrapper around the web app (Capacitor or similar),

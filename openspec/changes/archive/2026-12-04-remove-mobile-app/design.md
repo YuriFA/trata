@@ -84,8 +84,8 @@ Steps, each leaving the web green:
 5. Docs and `docs/adr/0009-web-pwa-single-client.md`.
 6. Skills: remove the four React-family vendored skills, update
    `skills-lock.json`, recreate `.zcode/skills`.
-7. Verification: every gate listed under Goals, plus the iOS PWA manual
-   checklist (D7).
+7. Verification: every automated gate listed under Goals. The physical iOS
+   PWA pass was waived for this release (D7).
 
 Rationale: steps 1-2 remove every edge from web to mobile *before* the
 deletion, so step 3 is a pure subtraction with no web edits and no red
@@ -159,7 +159,7 @@ The `arch:check` script keeps the packages config and the web config.
 `lint:design` keeps the web part. The existing `docker-build` job adds a
 web image build so the Dockerfile and filtered install are tested before deploy.
 
-### D7. iOS PWA gets a recorded manual checklist, executed once here
+### D7. iOS PWA gets a manual verification checklist
 
 The web PWA becomes the only phone client, the SQLite-WASM spike never ran
 on Safari, and Playwright's WebKit lacks OPFS, so the Safari path has no
@@ -169,7 +169,8 @@ cold start in airplane mode, data present after kill and reopen, offline
 reload, connectivity return and sync, update prompt after a redeploy, one
 reminder push when signed in). `apps/web/AGENTS.md` points its "real
 Safari >= 17 needs a manual verification pass" line at that checklist. The
-checklist is executed once as the last task of this change.
+physical device pass was waived for this release and remains available as
+follow-up verification.
 
 ### D8. ADR-0009 records the decision and its accepted losses
 

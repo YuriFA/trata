@@ -375,37 +375,6 @@ other account choice where the form remembers the last-used account.
 - **WHEN** the user opens the transfer creation form
 - **THEN** both account selectors list only real accounts and cannot be left without an account
 
-### Requirement: Mobile parity principle
-
-For the shared feature set, every domain action available in the mobile app
-SHALL be available in the web app, with behavior governed by the same
-capability specs. Navigation idioms SHALL be web-native (routes, links)
-rather than imitations of mobile navigation. Presentation of modal overlay
-surfaces SHALL be viewport-aware per the Mobile overlay presentation
-requirement: on viewports narrower than 768px they use the mobile
-bottom-sheet drawer idiom; on viewports of 768px and wider they use centered
-dialogs.
-
-#### Scenario: Parity of actions
-
-- **WHEN** a domain action (create, edit, delete, confirm, resolve) is
-  available for a shared feature on mobile
-- **THEN** the equivalent action is available on the web screen for that
-  feature
-
-#### Scenario: Web-native navigation
-
-- **WHEN** the user moves between screens or opens a detail view
-- **THEN** navigation uses web routes (deep-linkable, back-button working)
-  rather than modal-only flows
-
-#### Scenario: Viewport-aware overlay presentation
-
-- **WHEN** the same overlay surface (for example, debtor history) is opened
-  on a phone viewport and on a desktop viewport
-- **THEN** it is presented as a bottom-sheet drawer on the phone and as a
-  centered dialog on the desktop
-
 ### Requirement: Mobile overlay presentation
 
 On viewports narrower than 768px, the modal overlay surfaces of the shared
@@ -846,3 +815,31 @@ plans.
 
 - **WHEN** the user attempts to delete a category referenced by a live planned payment
 - **THEN** the dialog reports the block instead of offering deletion
+
+### Requirement: Responsive interface principle
+
+The web app is the product's single client and SHALL offer the same domain
+actions on every viewport: below 768px through the mobile navigation shell
+and bottom-sheet drawers, at 768px and wider through the desktop sidebar
+and centered dialogs. Navigation SHALL be web-native (routes, deep links,
+working back button) at every viewport rather than modal-only flows.
+
+#### Scenario: Parity of actions across viewports
+
+- **WHEN** a domain action (create, edit, delete, confirm, resolve) is
+  available for a feature on the desktop layout
+- **THEN** the equivalent action is available on the phone layout for that
+  feature
+
+#### Scenario: Web-native navigation
+
+- **WHEN** the user moves between screens or opens a detail view
+- **THEN** navigation uses web routes (deep-linkable, back-button working)
+  rather than modal-only flows
+
+#### Scenario: Viewport-aware overlay presentation
+
+- **WHEN** the same overlay surface (for example, debtor history) is opened
+  on a phone viewport and on a desktop viewport
+- **THEN** it is presented as a bottom-sheet drawer on the phone and as a
+  centered dialog on the desktop
