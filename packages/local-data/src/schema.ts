@@ -1,4 +1,5 @@
-// Local SQLite schema (source of truth for the mobile app). Mirrors the domain
+// Local SQLite schema (the local source of truth for offline-first clients).
+// Mirrors the domain
 // plus the sync columns: every entity carries `version` (local logical
 // revision, the CAS token) and `serverVersion` (last server-confirmed
 // revision, 0 = never published); CLEAN ⟺ version == server_version.

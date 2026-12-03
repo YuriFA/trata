@@ -27,7 +27,7 @@ sync entity must be added to the manifest (the type seams in
 
 Per entity: `id` (canonical entity kind), backend metadata
 (`goDomainConst`, `goInvalidDataMessage`), conflict-surface metadata
-(`webConflictLabelKey`, `mobileConflictLabelRu`, `subjectFields`), and the
+(`webConflictLabelKey`, `subjectFields`), and the
 row / syncData / restore shapes.
 
 - `row.table` + `row.rowType`: local persistence identity.

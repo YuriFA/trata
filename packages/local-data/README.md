@@ -7,16 +7,17 @@ repositories for every entity, the recurrence math for planned payments, and
 the migrations journal. The web app (roadmap stage 4) consumes the same layer
 over a browser SQLite driver.
 
-## Platform seams (the package stays DOM/RN-free)
+## Platform seams (the package stays DOM-free)
 
 - **Database type** (`src/types.ts`): `LocalDatabase` is the generic drizzle
   SQLite surface (`BaseSQLiteDatabase<'sync', RunResult, typeof schema>`).
-  Apps open their own driver and satisfy the type structurally - no expo
+  Apps open their own driver and satisfy the type structurally - no driver
   types here.
-- **Id factory** (`src/id-factory.ts`): defaults to WebCrypto
-  `crypto.randomUUID()`; Hermes (React Native) has no WebCrypto, so the mobile
-  bootstrap calls `configureIdFactory(expoCrypto.randomUUID)` before any
-  database work.
+- **Migrations** (`src/migrate.ts`): `migrateLocalDatabase(db)` applies the
+  inlined journal through `db.dialect.migrate`; it is the react-free
+  replacement for drizzle's own SQLite migrators, which are tied to a runtime.
+- **Id factory** (`src/id-factory.ts`): WebCrypto `crypto.randomUUID()`;
+  tests may reconfigure it for deterministic sequences.
 - **Transport**: the sync engine takes an injected `SyncTransport`; the app
   binds it to the shared API client (`createApiTransport`).
 - **Run policy** (`src/sync/run-policy.ts`): `createSyncRunPolicy` owns WHEN
@@ -78,8 +79,8 @@ no hardcoded dates, no type coercions).
 
 ## What stays in the apps
 
-Driver opening + migrations call (expo-sqlite on mobile), the API-client
-transport binding, background sync (expo), React contexts, and UI.
+Driver opening, the migrations call (`migrateLocalDatabase`), the API-client
+transport binding, the worker bridge, and UI.
 
 ## Commands
 
@@ -87,9 +88,10 @@ transport binding, background sync (expo), React contexts, and UI.
 - `pnpm test` - vitest over real SQLite (`node:sqlite`; Node >= 22.5).
 - `pnpm db:generate` - drizzle-kit generate + inline the journal into
   `src/migrations.generated.ts`. Run after changing `src/schema.ts`; consumers
-  apply the exported `migrations` through their own drizzle migrator.
+  apply through `migrateLocalDatabase(db)` (the exported `migrations` journal
+  is its input).
 
 ## Testing entry
 
-`@trata/local-data/testing` exports `createTestDatabase()` for
-app-side test suites (mobile jest maps it in `jest.config.js`).
+`@trata/local-data/testing` exports `createTestDatabase()` (opened +
+migrated) and `openTestDatabase()` (unmigrated) for test suites only.

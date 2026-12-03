@@ -25,7 +25,7 @@ export type OwnershipGateDecision =
  * user is already the owner; block with `foreign-owner` otherwise.
  *
  * Never touches the database - callers read the owner themselves and pass it
- * in (web reads via the RPC bridge; mobile reads directly).
+ * in (the web app reads via the RPC bridge).
  */
 export function ownershipGateDecision(
   ownerUserId: string | null,
@@ -56,8 +56,8 @@ export function adoptUnowned(db: LocalDatabase, userId: string): void {
  * transaction - the destructive choice when a different user logs in.
  *
  * Callers MUST invalidate every UI cache afterwards: this function only
- * touches the database; it does not know about Vue's query cache, React
- * Query's cache, or any other in-memory state.
+ * touches the database; it does not know about Vue's query cache or any
+ * other in-memory state.
  */
 export function rebindOwner(db: LocalDatabase, userId: string): void {
   db.transaction((tx) => {

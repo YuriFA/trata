@@ -1,8 +1,8 @@
-// Public surface of @trata/local-data — the platform-neutral
-// local-first data layer shared by the mobile (and, from roadmap stage 4,
-// web) clients: schema, outbox, sync engine with conflict records, local
-// repositories, and the migrations journal. App-side wiring (drivers,
-// React contexts, transport binding, background sync) stays in the apps.
+// Public surface of @trata/local-data - the platform-neutral local-first
+// data layer consumed by the web app: schema, outbox, sync engine with
+// conflict records, local repositories, the migrations journal, and the
+// driver-agnostic migrator. App-side wiring (driver, worker bridge,
+// transport binding, cache invalidation) stays in the app.
 
 export * from './types'
 export * from './id-factory'

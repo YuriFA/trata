@@ -1,9 +1,0 @@
-# Smoke: the app launches in Expo Go and the Dashboard renders.
-appId: com.anonymous.mobile
-tags:
-  - smoke
----
-- runFlow: ../_launch.yaml
-- assertVisible:
-    id: screen-dashboard
-- takeScreenshot: dashboard

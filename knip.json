@@ -2,8 +2,11 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "ignore": [".dependency-cruiser.mobile.cjs"],
-      "ignoreBinaries": ["oxfmt", "gofmt"]
+      "ignore": [],
+      "ignoreBinaries": [
+        "oxfmt",
+        "gofmt"
+      ]
     },
     "apps/web": {
       "entry": [
@@ -20,27 +23,30 @@
         "!src/**/*.d.ts"
       ],
       "ignoreIssues": {
-        "src/shared/ui/**/index.ts": ["exports", "types"]
+        "src/shared/ui/**/index.ts": [
+          "exports",
+          "types"
+        ]
       },
-      "ignoreDependencies": ["tailwindcss"]
-    },
-    "apps/mobile": {
-      "entry": [".maestro/_launch.js", ".maestro/_random.js"],
-      "ignore": ["plugins/with-dev-menu-fab.js"],
-      "ignoreDependencies": ["expo-system-ui"],
-      "ignoreIssues": {
-        "src/shared/ui/**": ["exports", "types"],
-        "src/entities/*/model/use-*.ts": ["exports", "types"]
-      }
+      "ignoreDependencies": [
+        "tailwindcss"
+      ]
     },
     "packages/api": {
-      "entry": ["src/**/*.test.ts"],
+      "entry": [
+        "src/**/*.test.ts"
+      ],
       "ignoreIssues": {
-        "src/schema.ts": ["exports", "types"]
+        "src/schema.ts": [
+          "exports",
+          "types"
+        ]
       }
     },
     "packages/tokens": {
-      "ignoreDependencies": ["tailwindcss"]
+      "ignoreDependencies": [
+        "tailwindcss"
+      ]
     }
   }
 }

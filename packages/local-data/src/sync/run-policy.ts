@@ -1,10 +1,9 @@
 // The sync run-policy — one owner for WHEN the engine runs: the post-mutation
 // debounce, the gate order (authenticated → household-current → run), and the
-// post-cycle cache invalidation rule. The apps adapt platform event sources
-// to the notify* surface (web: visibility/online + the colada mutation watch;
-// mobile: AppState/NetInfo + the react-query mutation cache) and keep only
-// presentation. The engine itself stays transport-pure (ADR-0003 shape): this
-// module composes it, never modifies it.
+// post-cycle cache invalidation rule. The app adapts platform event sources
+// to the notify* surface (web: visibility/online + the colada mutation watch)
+// and keeps only presentation. The engine itself stays transport-pure
+// (ADR-0003 shape): this module composes it, never modifies it.
 
 /** Post-mutation debounce: coalesces a burst of local writes into one run. */
 const POST_MUTATION_DEBOUNCE_MS = 2_500
@@ -54,7 +53,7 @@ export interface SyncRunPolicyOptions {
   invalidateKeys(keys: readonly (readonly string[])[]): void
   /**
    * The engine's completion source ({ wroteLocalData }): web wires the worker
-   * bridge signal, mobile the engine constructor option.
+   * bridge signal.
    */
   onRunComplete(cb: (result: { wroteLocalData: boolean }) => void): () => void
 }

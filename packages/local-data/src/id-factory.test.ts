@@ -8,7 +8,7 @@ describe('id factory', () => {
     expect(generateId()).toMatch(UUID_V4)
   })
 
-  it('override takes effect (the Hermes bootstrap path)', () => {
+  it('override takes effect (the deterministic test seam)', () => {
     configureIdFactory(() => 'fixed-id')
     try {
       expect(generateId()).toBe('fixed-id')
