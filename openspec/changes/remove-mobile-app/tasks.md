@@ -38,9 +38,9 @@
 
 ## 7. Verification
 
-- [ ] 7.1 Clean-install gate run: `pnpm install --frozen-lockfile`, then `pnpm -C apps/web type-check lint i18n:lint format test:unit`, `pnpm --filter web lint:fsd`, `pnpm knip`, `pnpm arch:check`, `pnpm lint:design`, `pnpm sync-catalog:gen-check`, `pnpm -C packages/local-data type-check test`, `pnpm -C packages/api test`, and in `backend/` `go test ./...` and `make gen-check` as the unchanged contract baseline; verify all green.
-- [ ] 7.2 Web e2e: the full `E2E_HEADLESS=1 pnpm --filter web test:e2e` (both projects) and `pnpm --filter web test:e2e:pwa`; verify both suites pass (offline reload, multi-tab lock, PWA shell, update prompt).
-- [ ] 7.3 Build the production web image from the repo root with `apps/web/Dockerfile`; verify the build succeeds and the running image serves the shell and `/api/health` proxy route (`curl -fsS`).
+- [x] 7.1 Clean-install gate run: `pnpm install --frozen-lockfile`, then `pnpm -C apps/web type-check lint i18n:lint format test:unit`, `pnpm --filter web lint:fsd`, `pnpm knip`, `pnpm arch:check`, `pnpm lint:design`, `pnpm sync-catalog:gen-check`, `pnpm -C packages/local-data type-check test`, `pnpm -C packages/api test`, and in `backend/` `go test ./...` and `make gen-check` as the unchanged contract baseline; verify all green.
+- [x] 7.2 Web e2e: the full `E2E_HEADLESS=1 pnpm --filter web test:e2e` (both projects) and `pnpm --filter web test:e2e:pwa`; verify both suites pass (offline reload, multi-tab lock, PWA shell, update prompt).
+- [x] 7.3 Build the production web image from the repo root with `apps/web/Dockerfile`; verify the build succeeds and the running image serves the shell, `sw.js` (`no-cache`), the manifest, and the SPA fallback for deep links (`curl -fsS`; `/api` routing is the outer Traefik proxy's job per `docs/deployment.md`, not the image's).
 - [ ] 7.4 Execute the iOS PWA manual checklist from `docs/deployment.md` on a real iPhone against the deployed instance (or `vite preview` over LAN); record date, iOS version, and pass/fail per item in this change's apply notes; verify every item passes or any failure is recorded as a follow-up change.
 
 ## Workflow follow-up
