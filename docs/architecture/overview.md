@@ -1,11 +1,11 @@
 # Architecture Overview — observed baseline
 
-Baseline captured 2026-08-20 on branch `chore/expo-sdk-57` (HEAD `c0b18bf`).
-This document describes the architecture **as observed in the code**, with
-file-level evidence. It replaces the earlier overview, which predated
-mobile's offline-first data layer and the sync protocol (it claimed mobile
-had no backend integration and that tokens shipped as RN styles — neither is
-true today).
+Baseline captured 2026-08-20 on branch `chore/expo-sdk-57` (HEAD `c0b18bf`);
+updated 2026-12-02 for the removal of the Expo mobile app (ADR-0009, change
+`remove-mobile-app`): the web PWA is the single client. This document
+describes the architecture **as observed in the code**, with file-level
+evidence. It replaces the earlier overview, which predated the offline-first
+data layer and the sync protocol.
 
 Reading conventions:
 
@@ -19,8 +19,8 @@ Reading conventions:
 
 Architectural decisions live in `docs/adr/` and
 `docs/architecture/invariants.md`; capability specs in `openspec/specs/`
-(accounts, categories, transactions, sync-protocol, mobile-forms,
-mobile-local-data); agent working rules in the `AGENTS.md` files (root +
+(accounts, categories, transactions, sync-protocol, web-local-data); agent
+working rules in the `AGENTS.md` files (root +
 per area); undecided items in `docs/assumptions.md`; known problems in
 `docs/technical-debt.md`.
 
@@ -31,34 +31,32 @@ docs/api/openapi.yaml ── single HTTP contract source (OpenAPI 3.0.3, 18 path
    ├─→ backend       oapi-codegen    → internal/api/api.gen.go   (make gen; CI drift gate)
    └─→ packages/api  openapi-typescript → src/schema.ts          (pnpm gen:api; CI gate: ts-gen-check)
 
-packages:  money (leaf) ←── api ←── web       web uses   api, money, i18n, tokens, dates, local-data
-           dates (leaf) ←────────── mobile    mobile uses api, dates, money, tokens, local-data (NOT i18n)
+packages:  money (leaf) ←── api ←── local-data ←── web     web uses api, money, i18n, tokens, dates, local-data
+           dates (leaf) ←──────────────────┘
            i18n  (leaf) ←── web
-           tokens (leaf) ←── web + mobile
+           tokens (leaf) ←── web
 
 web    ── local-first (SQLite-WASM worker + sync engine, anonymous mode) ──→ backend
-mobile ── SQLite source of truth; sync engine push/pull over HTTP ──→ backend (offline-first)
 ```
 
-One Go backend serves two clients of the same product: **both are
-local-first** under the client local data boundary (decided 2026-08-20,
-invariant #16) — local repositories over on-device storage are the source of
-truth for domain data, with direct API access limited to control-plane
-operations; the sync engine reconciles with the backend (web: SQLite-WASM in
-a worker, anonymous mode included; mobile: on-device SQLite). Both consume
-the same generated contract types and the same error-mapping layer from
-`@trata/api`.
+One Go backend serves one client: the web PWA (ADR-0009; the Expo mobile
+app was removed 2026-12-02). It is **local-first** under the client local
+data boundary (decided 2026-08-20, invariant #16) - local repositories
+over on-device storage are the source of truth for domain data, with direct
+API access limited to control-plane operations; the sync engine reconciles
+with the backend (SQLite-WASM in a worker, anonymous mode included). The
+client consumes the generated contract types and the error-mapping layer
+from `@trata/api`.
 
 CI reality (`.github/workflows/ci.yml`, 6 jobs): redocly spec lint +
 PR-only `oasdiff breaking`; backend codegen drift gate (`make gen-check`);
 TS contract drift gate (`ts-gen-check`, added 2026-08-20: regenerate +
 `git diff --exit-code` on `schema.ts`); architecture rules gate
-(`arch-check`, added 2026-08-20: dependency-cruiser — package
-leaf/direction + platform bans, mobile FSD layer direction +
-cross-slice + api-client seam, date-fns facade ban; backend layering is
-enforced inside the lint job via depguard); Go lint + `go test -race`;
-backend Docker smoke build. Still local-only: type-check, web/mobile
-tests, knip, and web Steiger (documented as debt in
+(`arch-check`, added 2026-08-20: dependency-cruiser - package
+leaf/direction + platform bans, date-fns facade ban, plus web Steiger;
+backend layering is enforced inside the lint job via depguard); Go lint +
+`go test -race`; backend Docker smoke build. Still local-only: type-check,
+web tests, knip, and `openspec validate` (documented as debt in
 `docs/technical-debt.md`).
 `deploy.yml` is manual-dispatch backend image build to GHCR.
 
@@ -242,9 +240,9 @@ Coverage gaps (observed): idempotency and rate-limit middleware, `config`,
 ## Shared packages (`packages/`)
 
 Platform-agnostic TypeScript resolved to source `.ts` via `exports` (no
-build step). The "only fetch-family APIs, no DOM/Vue/RN" rule is **observed
+build step). The "only fetch-family APIs, no DOM/Vue" rule is **observed
 to hold**: grep of `packages/*/src` finds no `window.`/`document.`/
-`navigator.`/`react-native`/`localStorage` usage; `createApiClient` touches
+`navigator.`/`localStorage` usage; `createApiClient` touches
 only `globalThis.fetch` and injected `fetch`.
 
 - **`api`** (deps: `@trata/money` — the only cross-package import
@@ -260,33 +258,28 @@ only `globalThis.fetch` and injected `fetch`.
   data). Hand-written domain types narrow `CurrencyCode` via money. No
   in-package tests — covered from app test suites.
 - **`money`** (leaf) — dinero.js integer money over int64 minor units;
-  `formatMoney` is deliberately Intl-free (Hermes-safe, hand-rolled en/ru
-  shapes); balance calculator generic over a minimal account shape.
+  `formatMoney` is deliberately Intl-free (hand-rolled en/ru shapes); balance calculator generic over a minimal account shape.
 - **`dates`** (leaf, dep date-fns 4.4.0) — ru/en locale-shaped labels,
   month cursor, `monthToUtcDayRange`, Monday-first grids, day keys,
-  `nowIso`/`isoDaysAgo`. Consumed only by mobile today; decided end-state
-  (2026-08-20): both apps use this package as the canonical date layer —
-  web's app-local adapter is temporary, extend the package API when web
-  needs more. Product default locale is RU (implemented 2026-08-27 in
+  `nowIso`/`isoDaysAgo`. Consumed by `local-data`; decided end-state
+  (2026-08-20): the web app uses this package as the canonical date layer -
+  its app-local `@internationalized/date` adapter is temporary, extend the
+  package API when web needs more. Product default locale is RU (implemented 2026-08-27 in
   `DEFAULT_LOCALE`, change `web-pwa-i18n`).
 - **`i18n`** (leaf) — EN/RU bundles in key parity (unit-tested in
   `src/locales.test.ts`), `MessageSchema` (EN is source of truth),
   `mapCategory(s)` with an injected `Translator`, 24 seed-category
   slug→key mappings, `DEFAULT_LOCALE = 'ru'` (flipped en→ru 2026-08-27,
-  change `web-pwa-i18n`). **Consumed only by web**; mobile does not install
-  it (see Mobile section).
-- **`tokens`** (leaf, css-only) — two copies kept in sync **by machine**:
-  `src/index.css` (web) and `src/mobile.css` (mobile, Uniwind); the mobile
-  palette is canonical (decided 2026-08-20). Synced 2026-08-20 (light
-  background/border, radius 2/4px literals, popover and aliceblue present
-  on both sides) and guarded by the mobile `design-tokens-sync.test.ts`
-  (fails on any drift between the copies, per theme).
+  change `web-pwa-i18n`). Consumed by the web app (its vue-i18n instance).
+- **`tokens`** (leaf, css-only) — one copy, `src/index.css` (web); the
+  former mobile copy went with the mobile app (ADR-0009). Palette values
+  are sRGB hex so the web `design-*` tests can diff them as text.
 
 tsconfig note: strict standalone configs in every TS package, all with
 `noUncheckedIndexedAccess` (i18n gained it 2026-08-20, type-checks clean).
-`tokens` has no tsconfig by design — it is css-only and exempt from the
-rule (decided 2026-08-20); its palette is guarded by the
-mobile `design-tokens-guard` and `design-tokens-sync` tests.
+`tokens` has no tsconfig by design - it is css-only and exempt from the
+rule (decided 2026-08-20); its palette is guarded by the web `design-*`
+tests (`apps/web/src/__tests__/`).
 
 ## Web (`apps/web/`)
 
@@ -297,7 +290,7 @@ steiger`) — local only, not CI. Local-first since the `web-local-first-core`
 rework: the app is fully usable anonymously on local data, and account login
 binds it through the ownership gate + initial sync (capability spec
 `openspec/specs/web-local-data`). Screen inventory and navigation contract
-(screen set parity with mobile, web-native presentation) are specified by the
+(one responsive interface, web-native presentation) are specified by the
 `web-screens` capability: dashboard, transactions, analytics (overview +
 `/analytics/:direction` detail), debts, plans, accounts, settings — all
 reachable through the persistent `AppNav`. Transaction creation (any type)
@@ -324,8 +317,7 @@ happens in dialogs, not on dedicated pages.
   the last including the client-only `confirmPlannedPayment` composite);
   entity slices `entities/{debtor,debt-operation,planned-payment}` are
   thin barrels over them, and `entities/analytics` holds the pure
-  selectors (period totals, per-category distribution) ported from
-  mobile.
+  selectors (period totals, per-category distribution).
   Household join (change `household-join`): the RPC surface carries a
   `household` segment (`rebase`/`getLastHousehold`/`setLastHousehold` over
   the package's `rebaseLocalDataForHousehold`); the sync gate in
@@ -347,8 +339,8 @@ happens in dialogs, not on dedicated pages.
   Session APIs (and the worker's sync transport) call the apiClient
   directly — the documented, deliberate control-plane exception.
 - **Auth**: anonymous-first. The Pinia store
-  (`entities/session/model/use-auth-store.ts`) runs the mobile status
-  machine (`restoring → anonymous ⇄ authenticated`) with a
+  (`entities/session/model/use-auth-store.ts`) runs the status machine
+  (`restoring → anonymous ⇄ authenticated`) with a
   network-tolerant restore (401 or unreachable backend ⇒ anonymous shell);
   login/register/restored sessions pass the ownership gate over
   `sync_meta.owner_user_id` (unowned/same owner binds; a different owner
@@ -383,7 +375,6 @@ happens in dialogs, not on dedicated pages.
   units in form state — a platform-appropriate representation — converted
   exactly once at the mapper seam (`toMinorUnits(data.amount)`, five
   verified sites); storage/transport/sync/calculation stay integer.
-  Mobile's stricter digit-string convention remains valid, not mandatory.
 - **i18n**: vue-i18n over `@trata/i18n` bundles; RU is the
   default locale (`web-locales` capability), a RU/EN switcher lives in
   settings; `app/setup-i18n-locale-watcher.ts` applies the persisted choice
@@ -412,118 +403,30 @@ happens in dialogs, not on dedicated pages.
   suite (offline cold start, no cached API), and an env-gated sync suite.
   Steiger runs via `pnpm exec steiger`.
 
-## Mobile (`apps/mobile/`)
-
-React Native + Expo (dev build) with FSD adapted to Expo Router: `src/app/`
-is routes-only (thin re-export files), plus `pages/ features/ widgets/
-entities/ shared/`.
-
-- **Layers** (decided 2026-08-20; invariant #15): canonical model is six
-  layers `app → pages → widgets → features → entities → shared`; `widgets/`
-  (`bottom-tab-bar`, `sync-status`) is documented. Hard rule, no
-  exceptions: dependencies point only downward — `shared` must not import
-  from any higher layer; cross-slice imports within a layer are
-  forbidden; barrels required. All A11 deviations fixed 2026-08-20: the
-  sync provider composes in `src/app/_layout.tsx` (context/hook in
-  `shared/lib/sync/sync-context.tsx`); the cashflow sheets delegate
-  new-transaction actions to page-level composition; entity slices export
-  barrels. Enforced by dependency-cruiser `fsd-*` rules in CI
-  (`arch-check`) with zero exclusions.
-- **Offline-first data architecture**: `src/app/_layout.tsx` mounts local
-  repositories backed by expo-sqlite via Drizzle for account/category/
-  transaction; the schema, outbox, engine, and local repositories live in the
-  shared `@trata/local-data` package
-  (`packages/local-data/src/repositories/*`); every create/update/remove
-  writes the entity row plus an
-  outbox op in one `db.transaction`. The app's `shared/lib/db/database.ts`
-  only supplies the expo driver + migrations call.
-  Local repositories mirror backend semantics exactly — version-CAS →
-  `VersionConflictError`, referential `ACCOUNT_IN_USE`/`CATEGORY_IN_USE`,
-  documented in-code as deliberate mirroring. TanStack Query is explicitly
-  "a UI cache over the local repositories — NOT the offline store"
-  (`shared/lib/query/query-client.ts`; `staleTime 15s`, RN AppState-mapped
-  focus manager). Mock repositories used by tests live in
-  `shared/lib/testing/` (`mock-{account,category,transaction}-repository.ts`,
-  moved out of production segments — finding A13).
-- **Sync** (engine in `packages/local-data/src/sync/`, app wiring in
-  `shared/lib/sync/`): engine cycle = push → resolve conflicts →
-  pull, over the package's sync transport (`createApiTransport(apiClient)`
-  → `pushSyncOperations`/`pullSyncChanges`). Per-record op coalescing;
-  frozen `sentAt`; retry backoff with attempt counting; 401 pauses the
-  engine and resumes after re-login. Triggers: app foreground (AppState),
-  network reconnect (NetInfo), post-mutation debounce (2.5s, subscribed to
-  the TanStack mutation cache), manual run from the sync badge, and
-  advisory `expo-background-fetch` (dev build only). Conflicts are
-  persisted in a `sync_conflicts` table and surfaced in
-  `features/sync-conflicts/ui/conflict-center.tsx` (edit-vs-edit presented;
-  delete-vs-edit resolves delete-wins). After engine writes, the entire
-  query cache is invalidated. Household join (change `household-join`):
-  `features/household-join` owns the shared carry/clean choice
-  (`rebaseLocalDataForHousehold` vs wipe+pull) used by invitation accept
-  (`app/invite/[token]`), join-by-code, leave, and the startup/foreground
-  `last_household` mismatch guard; a base-0 push answered
-  `SYNC_ALREADY_EXISTS` adopts the server record (union convergence).
-  Household UX (change `household-ux`): the settings «Пространство» group
-  and profile editor build on `entities/household`
-  (`useHouseholdActions` mutations); cashflow rows/sheets, the edit sheet,
-  debtor history, and plan rows render authorship markers via
-  `entities/household`'s `authorLabel`; leave and dissolve apply only the
-  clean-start path (`performHouseholdJoin(household, 'clean')`).
-- **Auth**: React context (`entities/session/model/use-auth.tsx`) with
-  restoring/authenticated/anonymous statuses; **no router guard** — the app
-  is deliberately usable anonymously on local data: decided behavior,
-  specified in `openspec/specs/sync-protocol` ("Initial sync and account
-  ownership": the app SHALL be fully usable anonymously before login; the
-  sync pause behavior makes it coherent). A device-ownership gate on `sync_meta.owner_user_id` binds
-  local data to the first syncing account and offers a wipe when a
-  different account tries to sync; logout keeps local data. The 401
-  handler switches to anonymous without redirect.
-- **i18n**: none. `@trata/i18n` is not installed; UI strings are
-  hardcoded Russian with `TODO(i18n)` markers; repository error text comes
-  from a static RU map (`repository-errors-ru.ts`) that self-describes as
-  a twin of the shared bundle's wording [INTENT-DIVERGENT vs the decided
-  i18n direction (`docs/assumptions.md`, decided-directions list)].
-- **Money**: amounts stay strings through forms;
-  `parseMajorUnitsToMinor` is the single sanctioned ×100 conversion
-  (`shared/lib/money/parse.ts`); formatting via `@trata/money`'s
-  Intl-free `formatMoney`. Serialized conflict values parse through a
-  `Number.isSafeInteger`-guarded `toMinorUnits` helper
-  (`conflict-center.tsx`, fixed 2026-08-20 — finding B4).
-- **Dates**: uses `@trata/dates` throughout (21 non-test import
-  sites); never imports date-fns directly.
-- **Testing**: 37 jest files — local repositories against **real SQLite**
-  (`node:sqlite` test helper, forbidden from app code), hooks with mock
-  repositories, sync engine/background-sync with a fake transport, an
-  opt-in backend-integration suite (`SYNC_INTEGRATION_API`), screens/
-  features, and a design-tokens guard test. 13 Maestro flows under
-  `.maestro/flows/`. Gaps: goals (no screen yet), reset-password/
-  verify-email/settings screens.
-
 ## Cross-cutting flows
 
 - **Error path end-to-end**: Go sentinel error → `writeDomainError`
   (status + `ErrorResponse{code,message}`) → package `mapApiError` keyed on
   `code` → `RepositoryError` subclass (+`apiCode`, `retryAfter`) → app
-  message map (web: vue-i18n keys per code; mobile: static RU map) → UI
-  (toast / inline field / `ErrorState` / form root error). No UI in either
-  app switches on specific `apiCode`s; they consume the coarse classes.
-- **Web read path**: page → `useQuery(SYNC_QUERY_KEY_ROOTS.<entity>)` →
+  message map (vue-i18n keys per code) → UI (toast / inline field /
+  `ErrorState` / form root error). No UI switches on specific `apiCode`s;
+  it consumes the coarse classes.
+- **Read path**: page → `useQuery(SYNC_QUERY_KEY_ROOTS.<entity>)` →
   injected local repository (`@trata/local-data` over SQLite-WASM) →
   Pinia Colada cache; URL-driven filters. The server is reached only through
   the sync engine, not per-read.
-- **Mobile write path**: form → local repository (row + outbox op in one
-  SQLite tx) → TanStack cache invalidation → debounced sync trigger →
-  engine push (server CAS verdicts per item) → conflict rows or pull of
-  remote changes → full cache invalidation.
+- **Write path**: form → local repository (row + outbox op in one SQLite
+  tx, over the worker bridge) → cache invalidation → run-policy sync
+  trigger → engine push (server CAS verdicts per item) → conflict rows or
+  pull of remote changes → cache invalidation.
 
 ## Testing boundaries
 
 | Area | Unit | Integration | E2E | In CI |
 |---|---|---|---|---|
 | backend | auth crypto, services (fakes), transport (httptest+fakes), jobs | repository + e2e suites on testcontainers Postgres 17 (IDOR, OCC, auth flows, sync) | — (e2e suite is a Go integration pkg) | yes (`go test -race`, lint, drift gate) |
-| packages | none in-package | covered from app suites only | — | no |
-| web | 85 vitest files (repos, DI, stores, components, filters) | — | Playwright auth flow | no (local only) |
-| mobile | 37 jest files (repos on real SQLite, sync engine, screens) | opt-in backend-integration suite | 11 Maestro flows | no (local only) |
+| packages | `local-data`: 19 vitest files on real SQLite; others covered from app suites | — | — | no |
+| web | 116 vitest files (repos, DI, stores, components, filters) | opt-in sync suites (`SYNC_INTEGRATION_API`) | 20 Playwright specs + 3 PWA specs | no (local only) |
 | spec | — | — | — | yes (redocly lint, oasdiff breaking on PRs) |
 
 ## Observed vs documented intent (summary)

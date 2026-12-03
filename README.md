@@ -5,7 +5,8 @@ in seconds, see where money goes this month, keep balances, debts and planned
 payments under control, and share one budget with the family. Anonymous-first
 and local-first on the web - the app fully works without an account (local
 SQLite via OPFS), sign-in only adds background server sync. No subscriptions,
-no third-party aggregators: the family's data lives on its own server.
+no third-party aggregators: the family's data lives on its own server. One
+client: the web app, installable as a PWA on phones and desktops (ADR-0009).
 
 | Dashboard | Analytics | Transactions |
 | --- | --- | --- |
@@ -41,8 +42,7 @@ no third-party aggregators: the family's data lives on its own server.
 ```
 backend/        Go API (Gin + sqlc + Postgres)
 apps/web/       Vue 3 + Vite (Feature-Sliced Design, local-first PWA)
-apps/mobile/    React Native + Expo (FSD + Expo Router, offline-first)
-packages/       shared TS: api, dates, money, i18n; shared css: tokens
+packages/       shared TS: api, dates, local-data, money, i18n; shared css: tokens
 docs/           architecture, ADRs, deployment; docs/api/ = OpenAPI contract
 openspec/       domain behavior specs + proposed changes
 deploy/backup/  production backup sidecar (pg_dump + rclone + crond)
@@ -54,7 +54,8 @@ toolchains: `pnpm install` only manages the JS side and ignores `backend/`.
 
 Deep dives: `docs/architecture/overview.md` (baseline with file-level
 evidence), `docs/architecture/invariants.md` (enforced rules), `docs/adr/`
-(auth/CSRF, household budget, sync protocol), `docs/architecture/findings.md`
+(auth/CSRF, household budget, sync protocol, web push, multi-currency, the
+web PWA as the single client), `docs/architecture/findings.md`
 (finding history), `docs/technical-debt.md`.
 
 ## Getting started
@@ -83,13 +84,6 @@ pnpm build                 # type-check + production build
 The web app works without the backend (anonymous local mode); with the API
 running, sign-in adds sync.
 
-### Mobile
-
-```bash
-cd apps/mobile
-pnpm ios                   # or: pnpm android
-```
-
 ## Testing
 
 | Area | Command | Notes |
@@ -97,7 +91,7 @@ pnpm ios                   # or: pnpm android
 | Backend | `cd backend && make test` | `go test -race ./...`; repository/e2e suites use testcontainers (Docker) |
 | Web unit | `pnpm --filter web test:unit` | Vitest + jsdom |
 | Web e2e | `pnpm --filter web test:e2e` | Playwright (dev server auto-starts; PWA specs: `test:e2e:pwa`) |
-| Mobile unit | `pnpm --filter mobile test` | Jest |
+| Local-data unit | `pnpm -C packages/local-data test` | Vitest over real SQLite (`node:sqlite`) |
 | Contract & architecture | `pnpm arch:check`, `pnpm sync-catalog:parity` | dependency-cruiser, OpenAPI parity, spec lint in CI |
 
 Coverage, measured September 2026:
@@ -107,8 +101,9 @@ Coverage, measured September 2026:
 | Backend | **58.4%** | `go test -coverpkg=./... -coverprofile=cov.out ./...` then `go tool cover -func=cov.out` (includes generated `api.gen.go` and `cmd/`; e2e via testcontainers attributed) |
 | Web | **70.3%** (70.8% lines) | `pnpm --filter web test:coverage` |
 
-Current suite sizes: 770 web unit tests (114 files), 419 mobile tests, 167 Go
-test functions, 19 Playwright e2e specs. CI (`.github/workflows/ci.yml`) gates
+Current suite sizes: 795 web unit tests (116 files), 221 local-data tests
+(19 files), 167 Go test functions, 23 Playwright e2e specs (20 dev-server +
+3 PWA). CI (`.github/workflows/ci.yml`) gates
 spec lint, breaking-change detection (oasdiff), codegen drift, architecture
 rules, design-system rules, backend lint + tests, and Docker image smoke
 builds.

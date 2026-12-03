@@ -41,15 +41,12 @@ spec, ADRs, invariants, openspec specs) is established.
   responses are never served from cache; offline behavior comes from the
   local-first data layer. Web Push reminder delivery is implemented per
   ADR-0007; Periodic Background Sync remains possible future work.
-- **Mobile i18n wiring** — react-i18next over the shared
-  `@trata/i18n` bundle with mobile-local wiring (mobile already
-  consumes api/dates/money/tokens); RU strings stay hardcoded with
-  `TODO(i18n)` markers until the wiring lands. This entry is the
-  canonical record of the decision.
 
 
 ## Pruned entries
 
+- **Mobile i18n wiring** (decided-directions entry, pruned 2026-12-02) -
+  the mobile app was removed (ADR-0009); the direction is moot.
 - **Multi-currency direction** (decided 2026-08-28) - implemented by change
   `multi-currency` with ADR-0008. Two refinements the implementation made
   against the recorded wording: planned payments needed no currency field (a

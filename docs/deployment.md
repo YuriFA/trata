@@ -317,7 +317,18 @@ config, or the API surface:
 - [ ] `curl -sI https://<subdomain>/assets/<hashed>.js | grep -i cache-control` → `immutable`
 - [ ] `curl -sI https://<subdomain>/sw.js | grep -i cache-control` → `no-cache`
 - [ ] Register + login round-trip in the web app (session cookie set)
-- [ ] Mobile client: sync push/pull against the subdomain
+- [ ] iOS PWA (the only phone client, ADR-0009; Safari only - a Chrome
+      shortcut is a plain web clip): on an iPhone, open the site in Safari,
+      Share → «Add to Home Screen», open from the home screen, then
+      - [ ] cold start in airplane mode renders the shell and local data
+      - [ ] create a transaction offline, kill the app, reopen: the record is
+            still there; reload offline: still there
+      - [ ] back online: sign-in (or session restore) completes and the sync
+            badge settles to synced
+      - [ ] after a redeploy: the update prompt appears and accepting it
+            reloads into the new build
+      - [ ] with a live plan with a reminder and notification permission
+            granted: one reminder push arrives at 10:00 local time
 - [ ] `docker compose -f docker-compose.prod.yml logs backup` → `backup
   sidecar ready: schedule ...` (and, if SMTP is configured, a verification
   email arrives instead of appearing only in `logs api`)
