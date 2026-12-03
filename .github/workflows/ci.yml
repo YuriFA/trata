@@ -177,6 +177,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build web image (smoke)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          tags: trata-web:ci
+          cache-from: type=gha,scope=web-build
+          cache-to: type=gha,scope=web-build,mode=max
+
       - name: Build backup image (smoke)
         uses: docker/build-push-action@v6
         with:

@@ -1,1 +1,1 @@
-export { createTestDatabase, openTestDatabase } from './test-database'
+export { createTestDatabase } from './test-database'

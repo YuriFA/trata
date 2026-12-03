@@ -317,9 +317,10 @@ config, or the API surface:
 - [ ] `curl -sI https://<subdomain>/assets/<hashed>.js | grep -i cache-control` → `immutable`
 - [ ] `curl -sI https://<subdomain>/sw.js | grep -i cache-control` → `no-cache`
 - [ ] Register + login round-trip in the web app (session cookie set)
-- [ ] iOS PWA (the only phone client, ADR-0009; Safari only - a Chrome
-      shortcut is a plain web clip): on an iPhone, open the site in Safari,
-      Share → «Add to Home Screen», open from the home screen, then
+- [ ] iOS PWA (ADR-0009): on an iPhone, open the HTTPS site in Safari,
+      choose Share → «Add to Home Screen», then open from the Home Screen.
+      Sign in there and verify that synced records are visible before
+      going offline. Then check:
       - [ ] cold start in airplane mode renders the shell and local data
       - [ ] create a transaction offline, kill the app, reopen: the record is
             still there; reload offline: still there

@@ -17,7 +17,6 @@ import { DatabaseSync } from 'node:sqlite'
 import { drizzle } from 'drizzle-orm/expo-sqlite/driver'
 import { migrateLocalDatabase } from '../migrate'
 import type { LocalDatabase } from '../types'
-import { migrations } from '../migrations.generated'
 import * as schema from '../schema'
 
 /** The expo-sqlite client subset consumed by drizzle's expo driver. */

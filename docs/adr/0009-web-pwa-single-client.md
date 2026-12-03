@@ -87,14 +87,14 @@ longer moved.
   an installed PWA on iOS 16.4+); advisory background synchronization (the
   web syncs while the app is open); native storage guarantees (see below);
   store presence (never used).
-- **iOS is the weak spot of the single-client posture.** Only Safari
-  installs a PWA on iOS, Web Push works solely for home-screen-installed
-  PWAs, there is no background sync, and Safari offers no
-  `navigator.storage.persist()`: an installed PWA's local database can be
-  evicted under storage pressure, and the 7-day script-writable-storage
-  rule does not apply to home-screen web apps but nothing else protects
-  the data either. Signed-in users have the server copy; anonymous users
-  do not. The SQLite-WASM spike never ran on Safari and Playwright's
+- **iOS needs device verification.** Web Push works for
+  [Home Screen web apps](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/),
+  and the app does not sync in the background. Safari 17 and later support
+  [`navigator.storage.persist()`](https://webkit.org/blog/14403/updates-to-storage-policy/),
+  but WebKit decides whether to grant the app's request. Best-effort
+  storage can be evicted. Signed-in users can recover synced records from
+  the server; anonymous users have no server copy. The SQLite-WASM spike
+  never ran on Safari and Playwright's
   WebKit has no OPFS, so the Safari path has no automated coverage: the
   deploy-time smoke checklist gains a manual iOS PWA pass (install,
   airplane-mode cold start, persistence across kill/reopen and reload,

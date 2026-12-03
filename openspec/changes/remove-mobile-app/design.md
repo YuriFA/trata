@@ -156,8 +156,8 @@ are removed if the archive leaves them behind.
 Web FSD rules are enforced by steiger (`lint:fsd`, run in the `arch-check`
 CI job); the mobile dependency-cruiser config was never the web's guard.
 The `arch:check` script keeps the packages config and the web config.
-`lint:design` keeps the web part. CI job names and the `design-lint` /
-`arch-check` steps are unchanged; only their comment text changes.
+`lint:design` keeps the web part. The existing `docker-build` job adds a
+web image build so the Dockerfile and filtered install are tested before deploy.
 
 ### D7. iOS PWA gets a recorded manual checklist, executed once here
 
@@ -199,12 +199,10 @@ wrapper around the web app is a future decision, not pre-decided here.
   and removed in the archive task.
 - [The iPhone PWA path is unverified] → D7; the checklist is the first
   thing to re-run when an iOS storage or offline issue is reported.
-- [Loss of native storage guarantees on iOS: Safari offers no
-  `navigator.storage.persist()`, so an installed PWA's data is evicted
-  under storage pressure and cannot be protected] → accepted in ADR-0009;
-  signed-in users have the server copy, anonymous users do not. Mitigation
-  beyond the checklist (for example a storage-health indicator) is a
-  separate change.
+- [Local storage on iOS is best-effort unless the browser grants the
+  persistence request] → accepted in ADR-0009; signed-in users can recover
+  synced records from the server, anonymous users have no server copy.
+  Mitigation beyond the checklist is a separate change.
 - [Mobile dev builds installed on a device keep working with stale local
   data] → no users; nothing to migrate; the app is removed from the device
   by its owner.

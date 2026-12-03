@@ -7,6 +7,9 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
+      // Node 26 exposes localStorage by default. Keep storage isolated in
+      // each jsdom environment instead of letting Node's global shadow it.
+      execArgv: ['--no-experimental-webstorage'],
       environmentOptions: {
         jsdom: {
           // Mirror the dev server origin so same-origin relative `/api/*` URLs
