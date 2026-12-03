@@ -1,6 +1,6 @@
 // Web wiring for @trata/local-data over the official SQLite WASM
-// build. Mirrors apps/mobile's database.ts - the platform driver lives in the
-// app, the package stays untouched. The adapter implements the same
+// build: the platform driver lives in the app, the package stays untouched.
+// The adapter implements the same
 // `prepareSync` surface drizzle's expo driver consumes (the pattern proven by
 // the package's node:sqlite test factory; see docs/spikes/web-sqlite-wasm-driver.md).
 
@@ -11,7 +11,7 @@ import initSqlite3Module, {
   type Sqlite3Static,
 } from '@sqlite.org/sqlite-wasm'
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url'
-import { migrations, schema, type LocalDatabase } from '@trata/local-data'
+import { migrateLocalDatabase, schema, type LocalDatabase } from '@trata/local-data'
 
 let sqlite3Promise: Promise<Sqlite3Static> | undefined
 
@@ -74,37 +74,6 @@ function createSqliteWasmClient(sqlite3: Sqlite3Static, raw: Database) {
       }
     },
   }
-}
-
-/**
- * drizzle's expo migrator imports react (hooks) at module level - unusable in
- * a web bundle. Replicate its two steps directly against the package's inline
- * migrations bundle.
- */
-async function migrateLocalDatabase(db: LocalDatabase): Promise<void> {
-  // Shape mirrors what drizzle's expo migrator expects:
-  // { journal: { entries }, migrations: { m0000: 'sql…', … } }.
-  const files = migrations.journal.entries.map((entry) => {
-    const sql = (migrations.migrations as Record<string, string>)[
-      `m${String(entry.idx).padStart(4, '0')}`
-    ]
-    if (!sql) {
-      throw new Error(`Missing migration: ${entry.tag}`)
-    }
-    return {
-      sql: sql.split('--> statement-breakpoint'),
-      bps: entry.breakpoints,
-      folderMillis: entry.when,
-      hash: '',
-    }
-  })
-  // dialect/session exist at runtime but are not part of the public
-  // BaseSQLiteDatabase type; the expo migrator reaches them the same way.
-  const { dialect, session } = db as unknown as {
-    dialect: { migrate: (files: unknown, session: unknown) => Promise<void> }
-    session: unknown
-  }
-  await dialect.migrate(files, session)
 }
 
 export interface WebLocalDatabase {

@@ -2,15 +2,15 @@
 
 ## 1. Package seam: react-free migrator
 
-- [ ] 1.1 Add an exported `migrateLocalDatabase(db)` to `packages/local-data/src` (built on the inline `migrations.generated` bundle and `db.dialect.migrate`, no `react` import), modelled on the web's private copy; verify with a new package unit test that migrates a fresh test database and asserts the schema tables exist, and that `pnpm -C packages/local-data type-check` and `test` pass.
-- [ ] 1.2 Switch `packages/local-data/src/testing/test-database.ts` to `migrateLocalDatabase` and drop the `drizzle-orm/expo-sqlite/migrator` import; verify `pnpm -C packages/local-data test` passes and `grep -rn "expo-sqlite/migrator" packages apps/web/src` returns nothing.
-- [ ] 1.3 Make `apps/web/src/shared/lib/local-db/sqlite-wasm-database.ts` import `migrateLocalDatabase` from `@trata/local-data` and delete its private copy; verify web `type-check`, `test:unit`, and the reload-persistence e2e spec (`pnpm --filter web test:e2e --project=firefox`) pass.
+- [x] 1.1 Add an exported `migrateLocalDatabase(db)` to `packages/local-data/src` (built on the inline `migrations.generated` bundle and `db.dialect.migrate`, no `react` import), modelled on the web's private copy; verify with a new package unit test that migrates a fresh test database and asserts the schema tables exist, and that `pnpm -C packages/local-data type-check` and `test` pass.
+- [x] 1.2 Switch `packages/local-data/src/testing/test-database.ts` to `migrateLocalDatabase` and drop the `drizzle-orm/expo-sqlite/migrator` import; verify `pnpm -C packages/local-data test` passes and `grep -rn "expo-sqlite/migrator" packages apps/web/src` returns nothing.
+- [x] 1.3 Make `apps/web/src/shared/lib/local-db/sqlite-wasm-database.ts` import `migrateLocalDatabase` from `@trata/local-data` and delete its private copy; verify web `type-check`, `test:unit`, and the reload-persistence e2e spec (`pnpm --filter web test:e2e --project=firefox`) pass.
 
 ## 2. Canonical re-homing (the web becomes canonical)
 
-- [ ] 2.1 Rewrite the header of `apps/web/src/entities/category/config/category-appearance.ts` as the canonical catalog and delete `category-icons-sync.test.ts`; verify web `test:unit` passes and `grep -rn "apps/mobile" apps/web/src` returns nothing.
-- [ ] 2.2 Remove the `apps/mobile/package.json` COPY line, the `node_modules` symlink `RUN`, and the explaining comment from `apps/web/Dockerfile`, and the `apps/mobile` re-includes and their comments from `.dockerignore`; verify `docker build -f apps/web/Dockerfile .` succeeds (its type-check step is what needed the symlink).
-- [ ] 2.3 In `packages/tokens`: delete `src/mobile.css` and the `./mobile` export, rewrite the `src/index.css` header and `README.md` for a single copy (and correct the README's stale palette description to the files' actual direction); update the `apps/web/src/style.css` header and the `design-tokens-raw-hex.test.ts` comment that reference the mobile copy; verify web `lint:design` and `test:unit` pass and `grep -rn "tokens/mobile\|mobile.css" apps packages --include='*.css' --include='*.ts' --include='*.vue' --include='*.md' --include='*.json'` returns nothing.
+- [x] 2.1 Rewrite the header of `apps/web/src/entities/category/config/category-appearance.ts` as the canonical catalog and delete `category-icons-sync.test.ts`; verify web `test:unit` passes and `grep -rn "apps/mobile" apps/web/src` returns nothing.
+- [x] 2.2 Remove the `apps/mobile/package.json` COPY line, the `node_modules` symlink `RUN`, and the explaining comment from `apps/web/Dockerfile`, and the `apps/mobile` re-includes and their comments from `.dockerignore`; verify `docker build -f apps/web/Dockerfile .` succeeds (its type-check step is what needed the symlink).
+- [x] 2.3 In `packages/tokens`: delete `src/mobile.css` and the `./mobile` export, rewrite the `src/index.css` header and `README.md` for a single copy (and correct the README's stale palette description to the files' actual direction); update the `apps/web/src/style.css` header and the `design-tokens-raw-hex.test.ts` comment that reference the mobile copy; verify web `lint:design` and `test:unit` pass and `grep -rn "tokens/mobile\|mobile.css" apps packages --include='*.css' --include='*.ts' --include='*.vue' --include='*.md' --include='*.json'` returns nothing.
 
 ## 3. Delete the mobile app and its tooling
 
