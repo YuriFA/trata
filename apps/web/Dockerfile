@@ -33,7 +33,6 @@ WORKDIR /repo
 # stop resolving on a clean install.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/web/package.json apps/web/package.json
-COPY apps/mobile/package.json apps/mobile/package.json
 COPY packages/api/package.json packages/api/package.json
 COPY packages/dates/package.json packages/dates/package.json
 COPY packages/i18n/package.json packages/i18n/package.json
@@ -43,12 +42,6 @@ COPY packages/tokens/package.json packages/tokens/package.json
 RUN pnpm install --frozen-lockfile --filter web...
 
 COPY . .
-# The category-icons drift test imports the canonical mobile config (the
-# one file .dockerignore re-includes); its only import is a type from
-# @trata/api. The filtered install links workspace packages
-# under apps/web only, so give the mobile file the same module resolution
-# a full workspace install provides - point its node_modules there.
-RUN ln -s /repo/apps/web/node_modules /repo/apps/mobile/node_modules
 RUN pnpm -C apps/web build
 
 FROM nginx:1.27-alpine

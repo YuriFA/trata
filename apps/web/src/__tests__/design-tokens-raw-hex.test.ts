@@ -12,11 +12,11 @@ import { describe, expect, it } from 'vitest'
 const here = dirname(fileURLToPath(import.meta.url))
 const srcDir = join(here, '..')
 
-// Sanctioned hex is data, not styling: web-only theme extras kept sRGB for
-// diffing against apps/mobile/global.css (style.css header explains why),
-// and TS mirrors of palette values where CSS vars are unavailable (category
-// appearance stored on records, canvas/SVG fill constants). Test fixtures
-// that assert concrete colors are out of scope too.
+// Sanctioned hex is data, not styling: web-only theme extras kept sRGB so
+// the palette stays diff-able as text (style.css header explains why), and
+// TS value tables where CSS vars are unavailable (category appearance stored
+// on records, canvas/SVG fill constants). Test fixtures that assert concrete
+// colors are out of scope too.
 const SANCTIONED = new Set([
   'style.css',
   'entities/category/config/category-appearance.ts',
