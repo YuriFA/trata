@@ -16,8 +16,8 @@ layout, segment conventions, and placement decision trees:
 idiom, reactivity budget, vee-validate forms, lists/dialogs):
 `apps/web/docs/conventions/vue-patterns.md`.
 
-Screen set (capability `openspec/specs/web-screens` — mobile UX semantics,
-web-native presentation): dashboard (`/`), transactions, analytics overview
+Screen set (capability `openspec/specs/web-screens` — one responsive
+interface, phone-layout semantics below 768px, web-native presentation): dashboard (`/`), transactions, analytics overview
 (`/analytics`) + per-direction detail (`/analytics/:direction`), debts
 (`/debts`), plans (`/plans`), quick income (`/income`), accounts, settings —
 all exposed in `AppNav`. Settings also carries the household management
@@ -82,7 +82,7 @@ suite covers only the checkable subset — the rest of the canvas still applies.
   create sends an `Idempotency-Key`; list is cursor-paginated
   (`{transactions,nextCursor}`).
 - **Auth:** anonymous-first. `entities/session` holds the typed auth API +
-  Pinia store with the mobile status machine (`restoring -> anonymous <->
+  Pinia store with the status machine (`restoring -> anonymous <->
   authenticated`); restore is network-tolerant (401 or unreachable backend =>
   anonymous); login/register/restored sessions pass the ownership gate
   (different owner => wipe-or-cancel AlertDialog); logout keeps local data.
@@ -115,14 +115,17 @@ banner) and needs no backend; the PWA suite (`e2e/pwa/`,
 `pnpm test:e2e:pwa`) builds and runs against `vite preview` (the SW only
 exists in production builds); the sync suites (`sync-backend.spec.ts`,
 `household-join-sync.spec.ts` — two-household join/carry/clean/rebase) are
-  env-gated on `SYNC_INTEGRATION_API` like mobile's integration tests;
+  env-gated on `SYNC_INTEGRATION_API`;
   `invite-preview.spec.ts` introduced `page.route` API interception for
   backendless API-state screens, extended by `household-ux.spec.ts` (mocked
   auth/household/sync control plane driving the settings section and
   authorship markers end-to-end). Playwright
 projects are chromium + firefox only: the bundled WebKit exposes no OPFS
 (`getDirectory()` throws), so the local-first core cannot boot there — real
-Safari ≥ 17 needs a manual verification pass.
+Safari ≥ 17 (the only phone client since ADR-0009) needs a manual
+verification pass; the checklist is the "iOS PWA" item of the deploy-time
+smoke checklist in `docs/deployment.md`. Re-run it when an iOS storage or
+offline issue is reported.
 
 E2E run strategy: never start with the full matrix. During work run only the
 specs covering the touched flows, one project (`--project=firefox`) and

@@ -1,10 +1,9 @@
 // The sync run-policy — one owner for WHEN the engine runs: the post-mutation
 // debounce, the gate order (authenticated → household-current → run), and the
-// post-cycle cache invalidation rule. The apps adapt platform event sources
-// to the notify* surface (web: visibility/online + the colada mutation watch;
-// mobile: AppState/NetInfo + the react-query mutation cache) and keep only
-// presentation. The engine itself stays transport-pure (ADR-0003 shape): this
-// module composes it, never modifies it.
+// post-cycle cache invalidation rule. The app adapts platform event sources
+// to the notify* surface (web: visibility/online + the colada mutation watch)
+// and keeps only presentation. The engine itself stays transport-pure
+// (ADR-0003 shape): this module composes it, never modifies it.
 
 /** Post-mutation debounce: coalesces a burst of local writes into one run. */
 const POST_MUTATION_DEBOUNCE_MS = 2_500
@@ -50,11 +49,13 @@ export interface SyncRunPolicyOptions {
    * retried at the next session boundary. Omitting it makes the gate a no-op.
    */
   ensureHouseholdCurrent?(): Promise<void>
+  /** A run could not start because household membership was unavailable. */
+  onRunSkipped?(reason: 'household-check-failed'): void
   /** Applies the policy's invalidation decisions to the app's query cache. */
   invalidateKeys(keys: readonly (readonly string[])[]): void
   /**
    * The engine's completion source ({ wroteLocalData }): web wires the worker
-   * bridge signal, mobile the engine constructor option.
+   * bridge signal.
    */
   onRunComplete(cb: (result: { wroteLocalData: boolean }) => void): () => void
 }
@@ -123,9 +124,12 @@ export function createSyncRunPolicy(options: SyncRunPolicyOptions): SyncRunPolic
     if (recheck || !householdCurrent) {
       // Unknown or stale household currency: never run without the check -
       // a rejected (offline) check skips this run; the next boundary retries.
-      if (!(await runHouseholdCheck())) return
+      if (!(await runHouseholdCheck())) {
+        if (!disposed && isAuthenticated()) options.onRunSkipped?.('household-check-failed')
+        return
+      }
     }
-    void engine.run({ force })
+    if (!disposed && isAuthenticated()) void engine.run({ force })
   }
 
   function schedule(delayMs: number, recheck: boolean): void {

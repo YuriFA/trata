@@ -6,8 +6,9 @@
 // type-filtered at creation time: expense categories draw from the expense
 // icons, income categories from the income icons (🎁 is offered for both).
 //
-// This is the WEB MIRROR of the set: the mobile config is canonical and a
-// drift guard test (category-icons-sync) fails when this copy diverges.
+// This is the single copy of the set (the web app is the product's only
+// client). The backend's seed categories are hand-synced with it - see the
+// seed hand-sync entry in docs/technical-debt.md.
 //
 // Colors are raw hex DATA rendered via inline styles (tinted circle
 // backgrounds, chart fills), not Tailwind classes.

@@ -1,4 +1,7 @@
 {
-  "extends": "@tsconfig/node24/tsconfig.json",
-  "include": ["./**/*"]
+  "extends": "../tsconfig.node.json",
+  "include": ["./**/*.ts"],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
+  }
 }

@@ -1,13 +1,13 @@
 # Trata - agent memory
 
 pnpm workspace monorepo for a spec-first expense tracker: a layered **Go API**
-(`backend/`) wired to a **Vue 3** web app (`apps/web/`) and a **React Native
-(Expo)** mobile app (`apps/mobile/`), sharing platform-agnostic TS packages
+(`backend/`) wired to a **Vue 3** web app (`apps/web/`, shipped as a local-first
+PWA - the single client, ADR-0009), sharing platform-agnostic TS packages
 (`packages/*`). The OpenAPI contract is the single source of truth tying them
 together.
 
-Each area has its own rules in its own `AGENTS.md` (`backend/`, `apps/web/`,
-`apps/mobile/`) - read the one for the area you touch. Code is the source of truth.
+Each area has its own rules in its own `AGENTS.md` (`backend/`, `apps/web/`) -
+read the one for the area you touch. Code is the source of truth.
 
 ## Canonical documentation map
 
@@ -16,15 +16,13 @@ or questioning a rule, read the relevant canonical document:
 
 - Invariants (evidence-backed, with enforcement status): `docs/architecture/invariants.md`
 - Architecture overview (observed baseline, file-level evidence): `docs/architecture/overview.md`
-- Architectural decisions: `docs/adr/` (ADR-0001: auth/CSRF threat model; ADR-0002: household shared budget, implementation pending; ADR-0003: sync push-protocol engine, implemented)
+- Architectural decisions: `docs/adr/` (ADR-0001: auth/CSRF threat model; ADR-0002: household shared budget, implementation pending; ADR-0003: sync push-protocol engine, implemented; ADR-0007: Web Push reminders; ADR-0008: multi-currency presentation and rates; ADR-0009: web PWA as the single client, mobile app removed)
 - Open decisions & accepted assumptions: `docs/assumptions.md`
 - Known technical debts: `docs/technical-debt.md`
 - Finding classification & resolution history: `docs/architecture/findings.md`
 - Domain behavior specs: `openspec/specs/`; proposed changes: `openspec/changes/`
 - Web FSD architecture: `apps/web/docs/ARCHITECTURE.md`
 - Web Vue conventions (query idiom, reactivity budget, forms): `apps/web/docs/conventions/vue-patterns.md`
-- Mobile form conventions: `apps/mobile/docs/conventions/forms.md`
-- Mobile component/state conventions (effects, hooks, memoization, decomposition): `apps/mobile/docs/conventions/components-and-state.md`
 - Coding principles (minimal complexity, comments, self-review): `docs/development/coding-principles.md`
 
 If a task conflicts with an invariant or an architecture decision, stop and
@@ -46,9 +44,9 @@ non-negotiables an agent must see before touching code.
   - Spec lint: `npx @redocly/cli lint --config docs/api/redocly.yaml docs/api/openapi.yaml`.
 - **Money is `int64` minor units** (divisor 100) at every persistence /
   transport / sync / calculation boundary - never float/decimal. Form/UI state
-  may hold platform-appropriate majors (float on web, digit strings on mobile),
-  converted exactly once at the mapper seam via round-based `toMinorUnits` /
-  `parseMajorUnitsToMinor` (full boundary rule: invariant #2).
+  may hold platform-appropriate majors (floats on web), converted exactly
+  once at the mapper seam via round-based `toMinorUnits` (full boundary rule:
+  invariant #2).
 - **Timestamps are UTC** (`TIMESTAMPTZ` / `time.Time`).
 - **IDs are UUID v4** (`github.com/google/uuid`).
 - **Auth is a stateful session cookie** (`session_id`). Do NOT introduce JWT.
@@ -62,12 +60,14 @@ non-negotiables an agent must see before touching code.
 
 ## Shared workspace packages (`packages/*`)
 
-Platform-agnostic TS consumed by the apps — web: `@trata/{api,money,i18n,tokens}`;
-mobile: `@trata/{api,dates,local-data,money,tokens}` (i18n wiring pending) —
-resolved to source `.ts` via `exports` (no build step; `moduleResolution: bundler`).
+Platform-agnostic TS consumed by the web app: `@trata/{api,dates,local-data,
+money,i18n,tokens}`, resolved to source `.ts` via `exports` (no build step;
+`moduleResolution: bundler`). `local-data` holds the whole offline-first layer
+(schema, outbox, sync engine, local repositories, migrations) and is consumed
+through the web worker bridge (`apps/web/AGENTS.md`).
 
-- **MUST stay free of DOM/Vue/browser-only/RN APIs.** Only the fetch-family
-  (`fetch`/`Request`/`Response`/`Headers`) is allowed (works in browser/Node/RN).
+- **MUST stay free of DOM/Vue/browser-only APIs.** Only the fetch-family
+  (`fetch`/`Request`/`Response`/`Headers`) is allowed (works in browser/Node).
 - **Fixed dependency direction:** `api → money` and
   `local-data → {api, dates, money}` are the only cross-package edges;
   `money`/`dates`/`i18n`/`tokens` are leaves.
@@ -79,25 +79,25 @@ resolved to source `.ts` via `exports` (no build step; `moduleResolution: bundle
   the base URL - no `window`).
 - Each TS package has its own `tsconfig.json` + `type-check` and must
   type-check cleanly alone (`tokens` is css-only and exempt - its palette is
-  guarded by the mobile `design-tokens-guard` and `design-tokens-sync` tests).
-- The mobile copy of the `tokens` palette is canonical; web syncs to it, and
-  drift fails the mobile `design-tokens-sync` test. App CSS entries stay thin
-  and must not re-declare token values.
+  guarded by the web `design-*` tests).
+- The `tokens` palette (`packages/tokens/src/index.css`) is the single
+  canonical copy; app CSS entries stay thin and must not re-declare token
+  values.
 - Each package's source/README is authoritative for its contents (per-package
   APIs and consumption evidence: `docs/architecture/overview.md`). Only
   cross-cutting rules and decisions live here.
 
 The first three rules are enforced by `pnpm arch:check` (see below). App-local
 concerns stay OUT of packages: web keeps its vue-i18n instance, Vite base-URL
-resolution, localStorage repos, Vue DI/composables, and Zod schemas; mobile
-keeps its native wiring. Decided-direction-but-pending items (web migration
-onto `@trata/dates`) are tracked in `docs/assumptions.md`.
+resolution, localStorage repos, Vue DI/composables, and Zod schemas.
+Decided-direction-but-pending items (web migration onto `@trata/dates`) are
+tracked in `docs/assumptions.md`.
 
 ## Monorepo tooling
 
 Pre-commit formatting runs via lefthook (`lefthook.yml`, installed by the
 root `prepare` script on any `pnpm install`): staged files under `apps/web/src`
-and `apps/mobile/src` are oxfmt-formatted and re-staged automatically
+are oxfmt-formatted and re-staged automatically
 (`stage_fixed`). No CI format gate by design; skip once with `LEFTHOOK=0`.
 
 `pnpm knip` (workspace root) checks every workspace (`apps/*`, `packages/*`)
@@ -108,14 +108,14 @@ all settings in the root file).
 
 `pnpm arch:check` (workspace root) enforces architecture rules with
 dependency-cruiser (root `.dependency-cruiser.*.cjs`; CI `arch-check` job):
-package leaf/direction + platform-framework bans (`packages/*`), mobile FSD
-layer direction + cross-slice + api-client seam, date-fns facade ban in
-both apps. Backend layering is enforced by depguard rules in
+package leaf/direction + platform-framework bans (`packages/*`), date-fns
+facade ban in web (web FSD layer direction is steiger's job, `lint:fsd`).
+Backend layering is enforced by depguard rules in
 `backend/.golangci.yml` (middleware allowlist exception lives in
 `issues.exclusions` there).
 
 `pnpm lint:design` (workspace root) runs the mechanical design-system checks
-for web/mobile UI code and `.superdesign/design-system.md` drift. Run it for UI
+for web UI code and `.superdesign/design-system.md` drift. Run it for UI
 changes.
 
 ## Agent skills
@@ -138,7 +138,6 @@ measured problem.
 ```
 backend/        Go API (Gin + sqlc + Postgres)
 apps/web/       Vue 3 + Vite (Feature-Sliced Design, local-first: SQLite-WASM + PWA shell)
-apps/mobile/    React Native + Expo (Feature-Sliced Design + Expo Router, offline-first)
 packages/       shared TS: api, dates, local-data, money, i18n; shared css: tokens
 deploy/backup/  production backup sidecar image (pg_dump + rclone + crond)
 scripts/        deploy tooling: deploy tags/releases, rollback tag resolution, migration guard

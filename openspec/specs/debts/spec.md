@@ -359,7 +359,7 @@ referencing a remotely deleted account or category receives today.
 
 #### Scenario: Debt created offline converges
 
-- **WHEN** a debtor and a debt operation are created offline on the mobile app and later synchronized
+- **WHEN** a debtor and a debt operation are created offline on a device and later synchronized
 - **THEN** both records exist on the server under their client-generated ids, and another device pulling the changes derives the same balance
 
 #### Scenario: Delete propagates as a tombstone

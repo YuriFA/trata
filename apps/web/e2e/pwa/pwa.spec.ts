@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { serverAccount, signInWithMockSession } from '../helpers/initial-download'
 
 // PWA shell specs (capability `web-pwa`): run against a production build via
 // playwright.pwa.config.ts - the service worker only exists in dist, so these
@@ -42,6 +43,26 @@ test('cold start offline loads the shell and operates on local data', async ({ p
   await expect(page.getByText('Оффлайн счёт')).toBeVisible()
 })
 
+test('server data downloaded after a first sign-in survives a cold offline start', async ({
+  page,
+}) => {
+  await page.route('**/api/sync/pull*', (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get('cursor')
+    return route.fulfill({
+      json: { changes: Number(cursor) > 0 ? [] : [serverAccount], nextCursor: null },
+    })
+  })
+  await signInWithMockSession(page)
+  await expect(page.getByText(serverAccount.data.name, { exact: true })).toBeVisible()
+  await waitForActiveServiceWorker(page)
+
+  await page.unroute('**/api/auth/me')
+  await page.context().setOffline(true)
+  await page.reload()
+  await expect(page.getByTestId('offline-mode-indicator')).toBeVisible()
+  await expect(page.getByText(serverAccount.data.name, { exact: true })).toBeVisible()
+})
+
 test('no API response is served from cache while offline', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('guest-mode-indicator')).toBeVisible()
@@ -68,7 +89,9 @@ test('no API response is served from cache while offline', async ({ page }) => {
   await expect(page.getByTestId('guest-mode-indicator')).toBeVisible()
 })
 
-test('installed-shell add flow presents the form as a bottom drawer at a phone viewport', async ({ page }) => {
+test('installed-shell add flow presents the form as a bottom drawer at a phone viewport', async ({
+  page,
+}) => {
   // Mobile overlay presentation (web-screens) inside the production shell:
   // the same FAB flow that the dev-server suite covers must render the
   // drawer presentation from the precached build.

@@ -24,11 +24,26 @@ import {
   getPullCursor,
   setPullCursor,
   householdNeedsRebase,
+  readInitialDownload,
+  recordInitialPullPage,
   setLastHousehold,
   setOwnerUserId,
   wipeLocalData,
 } from './sync-meta'
 import { rebaseLocalDataForHousehold } from './rebase'
+
+it('rebases progress with the cursor, without resetting completion', async () => {
+  const db = await createTestDatabase()
+  recordInitialPullPage(db, 3, false)
+  setPullCursor(db, 3)
+  rebaseLocalDataForHousehold(db, 'new-household')
+  expect(getPullCursor(db)).toBe(0)
+  expect(readInitialDownload(db)).toMatchObject({ complete: false, pulled: 0 })
+
+  recordInitialPullPage(db, 0, true)
+  rebaseLocalDataForHousehold(db, 'another-household')
+  expect(readInitialDownload(db).complete).toBe(true)
+})
 
 /** Minimal idempotent-create server: enough for the union assertions. */
 class UnionServer implements SyncTransport {

@@ -1,12 +1,10 @@
 /**
- * Design tokens (web copy) - CSS custom properties for Tailwind CSS v4.
+ * Design tokens - CSS custom properties for Tailwind CSS v4, the single
+ * copy of the shared palette.
  *
- * Consumed by apps/web via `@import '@trata/tokens/css'`. The
- * MOBILE copy lives in `packages/tokens/src/mobile.css` (Uniwind
- * `@variant light/dark` blocks - React Native cannot use `.dark` class
- * selectors). Keep the two in sync by hand: same sRGB hex values, no
- * oklch/color conversion. The MOBILE copy is canonical (decided
- * 2026-08-20): when copies disagree, this web copy syncs to it.
+ * Consumed by apps/web via `@import '@trata/tokens/css'`. Values are sRGB
+ * hex on purpose: the mechanical design tests diff the palette text, and no
+ * oklch/conversion step may sit between a value here and its use.
  *
  * Palette direction: Warm Paper Minimal - warm paper background, ink text,
  * deep teal brand primary, flat hairline borders, pastel tint accents. The
@@ -19,8 +17,7 @@
 @theme inline {
   --font-heading: var(--font-sans);
 
-  /* Border radius (sm/md are literal px - the mobile copy is canonical,
-   * decided 2026-08-20; do not reintroduce calc() drift here) */
+  /* Border radius (sm/md are literal px; do not reintroduce calc() drift here) */
   --radius: 0.875rem;
   --radius-sm: 2px;
   --radius-md: 4px;
@@ -93,7 +90,7 @@
 
 .dark {
   /* Dark theme (warm charcoal; wired at runtime via the light/dark/system
-   * setting - web setup-theme-watcher, mobile ThemeProvider → Uniwind) */
+   * setting - apps/web setup-theme-watcher) */
   --background: #171411;
   --foreground: #f2ede4;
   --card: #201c17;

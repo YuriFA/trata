@@ -22,6 +22,12 @@ import type {
 /** Worker -> main boot signals (plain strings: Comlink ignores id-less messages). */
 export const LOCAL_DB_READY_SIGNAL = 'expense-tracker:local-db-ready'
 export const LOCAL_DB_BUSY_SIGNAL = 'expense-tracker:local-db-busy'
+export const LOCAL_DB_ERROR_SIGNAL = 'expense-tracker:local-db-error'
+
+export interface LocalDbBootErrorMessage {
+  type: typeof LOCAL_DB_ERROR_SIGNAL
+  message: string
+}
 
 /**
  * The sync engine completed a cycle. Object payload (still id-less, so

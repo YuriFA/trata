@@ -226,6 +226,84 @@ class FakeServer implements SyncTransport {
   }
 }
 
+describe('initial download', () => {
+  it('publishes progress while a later page is pending and resumes after interruption', async () => {
+    const db = await createTestDatabase()
+    let rejectLastPage: (error: Error) => void = () => undefined
+    const lastPage = new Promise<SyncPullPage>((_resolve, reject) => {
+      rejectLastPage = reject
+    })
+    const pull = vi
+      .fn<SyncTransport['pull']>()
+      .mockResolvedValueOnce({
+        changes: [
+          {
+            seq: 1,
+            entity: 'account',
+            id: 'a',
+            action: 'upsert',
+            version: 1,
+            userId: null,
+            data: { name: 'Cash', currency: 'RUB', openingBalance: 0 },
+          },
+        ],
+        nextCursor: 1,
+      })
+      .mockImplementationOnce(() => lastPage)
+      .mockResolvedValueOnce({ changes: [], nextCursor: null })
+    const transport: SyncTransport = { push: async () => [], pull }
+    const engine = createSyncEngine({ db, transport })
+    const progress = vi.fn()
+    const unsubscribe = engine.subscribe(() => progress(engine.getState()))
+
+    const run = engine.run()
+    await vi.waitFor(() => {
+      expect(progress).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          running: true,
+          initialDownload: expect.objectContaining({ complete: false, pulled: 1 }),
+        }),
+      )
+    })
+    expect(getPullCursor(db)).toBe(1)
+    rejectLastPage(new Error('offline'))
+    expect(await run).toMatchObject({ pullCaughtUp: false, initialPullComplete: false })
+    unsubscribe()
+
+    const restarted = createSyncEngine({ db, transport })
+    expect(restarted.getState().initialDownload).toMatchObject({ complete: false, pulled: 1 })
+    const completed = vi.fn()
+    restarted.subscribe(() => completed(restarted.getState().initialDownload?.complete))
+    expect(await restarted.run()).toMatchObject({
+      pullCaughtUp: true,
+      initialPullComplete: true,
+      pulled: 0,
+    })
+    expect(pull).toHaveBeenLastCalledWith(1)
+    expect(completed).toHaveBeenLastCalledWith(true)
+    expect(createSyncEngine({ db, transport }).getState().initialDownload?.complete).toBe(true)
+  })
+
+  it('does not mark complete when push fails before pull', async () => {
+    const db = await createTestDatabase()
+    await createLocalAccountRepository(db).create({
+      name: 'Cash',
+      currency: 'RUB',
+      openingBalance: 0,
+    })
+    const pull = vi.fn<SyncTransport['pull']>()
+    const transport: SyncTransport = {
+      push: async () => {
+        throw new Error('offline')
+      },
+      pull,
+    }
+    const engine = createSyncEngine({ db, transport })
+    expect(await engine.run()).toMatchObject({ pullCaughtUp: false, initialPullComplete: false })
+    expect(pull).not.toHaveBeenCalled()
+  })
+})
+
 // --- Harness -------------------------------------------------------------------
 
 let db: LocalDatabase

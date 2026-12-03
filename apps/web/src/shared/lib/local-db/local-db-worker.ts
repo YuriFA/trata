@@ -22,6 +22,7 @@ import {
   getConflictById,
   getLastHousehold,
   getOwnerUserId,
+  initializeInitialDownload,
   listUnresolvedConflicts,
   markConflictResolved,
   rebaseLocalDataForHousehold,
@@ -37,17 +38,19 @@ import {
 import { openLocalDatabase } from './sqlite-wasm-database'
 import {
   LOCAL_DB_BUSY_SIGNAL,
+  LOCAL_DB_ERROR_SIGNAL,
   LOCAL_DB_LOCK_NAME,
   LOCAL_DB_READY_SIGNAL,
   LOCAL_DB_RUN_COMPLETE_SIGNAL,
   type LocalDbApi,
+  type LocalDbBootErrorMessage,
   type LocalDbRunCompleteMessage,
 } from './local-db-api'
 
 // DedicatedWorkerGlobalScope without pulling the WebWorker lib into the app
 // compilation (DOM lib types `navigator.locks`; `postMessage` is cast here).
 const ctx = self as unknown as {
-  postMessage(message: string | LocalDbRunCompleteMessage): void
+  postMessage(message: string | LocalDbBootErrorMessage | LocalDbRunCompleteMessage): void
 }
 
 async function boot(): Promise<void> {
@@ -62,6 +65,7 @@ async function boot(): Promise<void> {
     }
 
     const store = await openLocalDatabase()
+    initializeInitialDownload(store.db)
 
     const engine = createSyncEngine({
       db: store.db,
@@ -104,6 +108,7 @@ async function boot(): Promise<void> {
         },
         rebindOwner: async (userId: string) => {
           rebindOwner(store.db, userId)
+          engine.notifyDataReset()
         },
         restoreConflictAsNew: async (conflictId: string) => {
           return restoreConflictAsNew(store.db, conflictId)
@@ -112,10 +117,16 @@ async function boot(): Promise<void> {
       meta: {
         getOwnerUserId: async () => getOwnerUserId(store.db),
         setOwnerUserId: async (userId: string) => setOwnerUserId(store.db, userId),
-        wipeLocalData: async () => wipeLocalData(store.db),
+        wipeLocalData: async () => {
+          wipeLocalData(store.db)
+          engine.notifyDataReset()
+        },
       },
       household: {
-        rebase: async (householdId: string) => rebaseLocalDataForHousehold(store.db, householdId),
+        rebase: async (householdId: string) => {
+          rebaseLocalDataForHousehold(store.db, householdId)
+          engine.notifyDataReset()
+        },
         getLastHousehold: async () => getLastHousehold(store.db),
         setLastHousehold: async (householdId: string) => setLastHousehold(store.db, householdId),
       },
@@ -130,4 +141,9 @@ async function boot(): Promise<void> {
   })
 }
 
-void boot()
+void boot().catch((error: unknown) => {
+  ctx.postMessage({
+    type: LOCAL_DB_ERROR_SIGNAL,
+    message: error instanceof Error ? error.message : 'Local database startup failed',
+  })
+})

@@ -388,7 +388,7 @@ remotely deleted account or category receives today.
 
 #### Scenario: Plan created offline converges
 
-- **WHEN** a planned payment is created offline on the mobile app and later synchronized
+- **WHEN** a planned payment is created offline on a device and later synchronized
 - **THEN** the plan exists on the server under its client-generated id, and another device pulling the changes shows it with the same next-due date
 
 #### Scenario: Plan advancement from automatic confirmation converges
@@ -400,3 +400,21 @@ remotely deleted account or category receives today.
 
 - **WHEN** a device records a planned payment offline referencing category X, category X is deleted and synchronized by another device, and the offline device then pushes the plan
 - **THEN** the push yields a per-item category-not-found error, the plan is not applied but remains queued and retried per the sync protocol's backoff without entering conflict resolution, and no data is lost silently
+
+### Requirement: Normalized monthly total
+
+The normalized monthly total of a set of live plans SHALL convert each
+plan's amount (integer minor units) to a monthly figure - monthly as-is,
+yearly divided by 12, weekly multiplied by 52/12, daily multiplied by
+365/12 - rounded half-up per plan, and sum the results. The total SHALL
+never pass through a floating-point representation of money.
+
+#### Scenario: Monthly normalization
+
+- **WHEN** the user has an expense plan of 599,00 ₽ monthly and another of 6 000,00 ₽ yearly
+- **THEN** the plans summary shows 2 plans totaling 1 099,00 ₽/мес
+
+#### Scenario: Per-plan rounding
+
+- **WHEN** two yearly plans of 10 001,00 ₽ each are normalized
+- **THEN** each contributes 833,42 ₽ per month after rounding, the total is 1 666,84 ₽ per month, and it differs from rounding the combined yearly amount once (1 666,83 ₽)

@@ -109,9 +109,9 @@ jobs:
 
   arch-check:
     # Architecture rules via dependency-cruiser (configs at repo root):
-    # packages leaf/direction + platform bans, mobile FSD layer direction +
-    # cross-slice + api-client seam, date-fns facade ban. Backend layering
-    # is enforced separately by depguard inside the lint-test job.
+    # packages leaf/direction + platform bans, date-fns facade ban; web FSD
+    # via steiger below. Backend layering is enforced separately by depguard
+    # inside the lint-test job.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -129,7 +129,7 @@ jobs:
 
   design-lint:
     # Mechanical design-system rules: token usage, shared spec drift,
-    # shell headers, and flat-system guardrails in web/mobile UI code.
+    # shell headers, and flat-system guardrails in web UI code.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -176,6 +176,16 @@ jobs:
           tags: trata-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build web image (smoke)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          tags: trata-web:ci
+          cache-from: type=gha,scope=web-build
+          cache-to: type=gha,scope=web-build,mode=max
 
       - name: Build backup image (smoke)
         uses: docker/build-push-action@v6

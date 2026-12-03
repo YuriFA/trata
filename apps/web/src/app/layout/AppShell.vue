@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import AppSidebar from './AppSidebar.vue'
 import BootGate from './BootGate.vue'
+import InitialDownloadGate from './InitialDownloadGate.vue'
 import { BottomNavLayout, BottomTabBar, MobileTopBar, SpeedDialFab } from '@/widgets/mobile-shell'
 import { CommandPalette } from '@/widgets/command-palette'
 import { AddTransactionDialogHost } from '@/features/transaction/add'
@@ -50,41 +51,38 @@ provideDisplayCurrency(() => householdQuery.data.value?.currency)
 
 <template>
   <BootGate>
-    <div class="flex min-h-screen">
-      <AppSidebar v-if="showNav && isDesktop" />
+    <InitialDownloadGate>
+      <div class="flex min-h-screen">
+        <AppSidebar v-if="showNav && isDesktop" />
 
-      <div class="flex min-w-0 flex-1 flex-col">
-        <MobileTopBar v-if="showNav && !isDesktop">
-          <template #status>
-            <SyncStatusBadge compact />
-          </template>
-        </MobileTopBar>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <MobileTopBar v-if="showNav && !isDesktop">
+            <template #status>
+              <SyncStatusBadge compact />
+            </template>
+          </MobileTopBar>
 
-        <!-- Extra bottom padding on phone widths keeps the content clear of
+          <!-- Extra bottom padding on phone widths keeps the content clear of
              the floating tab bar. -->
-        <main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 md:px-8 md:pb-6">
-          <RouterView />
-        </main>
-      </div>
+          <main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 md:px-8 md:pb-6">
+            <RouterView />
+          </main>
+        </div>
 
-      <BottomNavLayout v-if="showNav && !isDesktop">
-        <SpeedDialFab />
-        <BottomTabBar />
-      </BottomNavLayout>
+        <BottomNavLayout v-if="showNav && !isDesktop">
+          <SpeedDialFab />
+          <BottomTabBar />
+        </BottomNavLayout>
 
-      <!-- Global hosts: the ownership gate can trigger from any auth flow;
-           the household choice from any join/leave/startup-mismatch flow;
-           the conflict center opens from the sync badge on any screen. The
-           add-transaction host is the single desktop creation flow
-           (web-unified-transaction-entry); it only has triggers on app
-           screens, so it mounts with the navigation. -->
-      <OwnershipGateDialog />
-      <HouseholdChoiceDialog />
-      <ConflictCenter />
-      <AddTransactionDialogHost v-if="showNav" />
-      <!-- Palette + hotkeys are desktop accelerators (web-screens: transaction
+        <ConflictCenter />
+        <AddTransactionDialogHost v-if="showNav" />
+        <!-- Palette + hotkeys are desktop accelerators (web-screens: transaction
            creation entry points); the mobile shell keeps the FAB speed-dial. -->
-      <CommandPalette v-if="showNav && isDesktop" />
-    </div>
+        <CommandPalette v-if="showNav && isDesktop" />
+      </div>
+    </InitialDownloadGate>
+    <!-- These choices may be needed before the initial download can start. -->
+    <OwnershipGateDialog />
+    <HouseholdChoiceDialog />
   </BootGate>
 </template>

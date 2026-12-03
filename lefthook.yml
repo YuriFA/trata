@@ -13,8 +13,3 @@ pre-commit:
       exclude: \.generated\.ts$
       run: pnpm exec oxfmt -c apps/web/.oxfmtrc.json --write {staged_files}
       stage_fixed: true
-    format-mobile:
-      glob: "apps/mobile/src{,/**}/*.{ts,tsx}"
-      exclude: \.generated\.ts$
-      run: pnpm exec oxfmt -c apps/mobile/.oxfmtrc.json --write {staged_files}
-      stage_fixed: true

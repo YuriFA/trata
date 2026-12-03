@@ -471,23 +471,6 @@ ${cases}
 `
 }
 
-function renderMobileTs() {
-  const ids = entities.map((entity) => entity.id)
-  const cases = entities
-    .map((entity) => `    case '${entity.id}':\n      return ${JSON.stringify(entity.mobileConflictLabelRu)}`)
-    .join('\n')
-  return `${header('tools/sync-catalog/manifest.json')}
-export type CatalogConflictEntity = ${ids.map((id) => `'${id}'`).join(' | ')}
-
-export function catalogConflictEntityLabel(entity: CatalogConflictEntity): string {
-  switch (entity) {
-${cases}
-  }
-  return ''
-}
-`
-}
-
 function renderGo() {
   const cases = entities
     .map((entity) => `\tcase ${entity.goDomainConst}:\n\t\treturn ${JSON.stringify(entity.label)}`)
@@ -521,7 +504,6 @@ ${invalidCases}
 const outputs = [
   [path.join(repoRoot, 'packages/local-data/src/sync/sync-entity-catalog.generated.ts'), renderLocalDataTs()],
   [path.join(repoRoot, 'apps/web/src/features/sync-conflicts/model/sync-entity-catalog.generated.ts'), renderWebTs()],
-  [path.join(repoRoot, 'apps/mobile/src/features/sync-conflicts/model/sync-entity-catalog.generated.ts'), renderMobileTs()],
   [path.join(repoRoot, 'backend/internal/service/sync_entity_catalog.gen.go'), renderGo()],
 ]
 

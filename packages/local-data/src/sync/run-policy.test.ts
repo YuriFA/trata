@@ -135,6 +135,22 @@ describe('createSyncRunPolicy', () => {
     expect(h.run).toHaveBeenCalledTimes(1)
   })
 
+  it('reports a rejected household check without reporting a successful retry', async () => {
+    const onRunSkipped = vi.fn()
+    const h = createHarness({ onRunSkipped })
+    h.ensureHouseholdCurrent.mockRejectedValueOnce(new Error('offline'))
+    h.policy.notifyAuthChange(true)
+    await flush()
+    expect(onRunSkipped).toHaveBeenCalledOnce()
+    expect(onRunSkipped).toHaveBeenCalledWith('household-check-failed')
+    expect(h.run).not.toHaveBeenCalled()
+
+    h.policy.runNow(true)
+    await flush()
+    expect(onRunSkipped).toHaveBeenCalledOnce()
+    expect(h.run).toHaveBeenCalledWith({ force: true })
+  })
+
   it('re-checks household currency at session boundaries but not within a session', async () => {
     const h = createHarness()
     h.policy.notifyAuthChange(true)

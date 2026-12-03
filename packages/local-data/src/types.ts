@@ -1,15 +1,15 @@
 // The package-local database types: the generic drizzle SQLite surface every
-// module here runs against. Apps open their own driver (expo-sqlite on
-// mobile, a browser SQLite on web) and satisfy this type structurally — the
-// package itself stays free of any driver/expo types (design D2).
+// module here runs against. Apps open their own driver (the web app: a
+// browser SQLite-WASM adapter) and satisfy this type structurally - the
+// package itself stays free of any driver types (design D2).
 
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
 import type * as schema from './schema'
 
 /**
  * The statement result every synchronous driver returns. `changes` is the
- * part the drivers guarantee in common; expo-sqlite's `SQLiteRunResult`
- * stops there, other drivers also report the last insert row id.
+ * part the drivers guarantee in common; some drivers stop there, others
+ * also report the last insert row id.
  */
 export interface LocalRunResult {
   changes: number

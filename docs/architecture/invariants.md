@@ -53,27 +53,22 @@ only via local runs (Node ≥ 22), not in CI.
   persistence, transport, sync, and calculation boundary — stored,
   transmitted, and computed as integers, never float/decimal. Form/UI
   state MAY use a platform-appropriate representation (float major units
-  on web, digit strings on mobile) provided conversion happens exactly
-  once at the mapper seam through a round-based conversion
-  (`toMinorUnits` / `parseMajorUnitsToMinor`, both `Math.round`-based) and
-  is safe: no loss of integer precision, no chained float arithmetic
+  on web) provided conversion happens exactly once at the mapper seam
+  through a round-based conversion (`toMinorUnits`, `Math.round`-based)
+  and is safe: no loss of integer precision, no chained float arithmetic
   before the single rounding step. Display and arithmetic on money are
   integer-only. (Boundary refined by decision 2026-08-20.)
 - **Evidence**: spec `type: integer, format: int64` with "divisor 100" on
   every amount (`docs/api/openapi.yaml`); SQL `BIGINT`
   (`migrations/000001_init.up.sql:50-51,89`); `domain.Transaction.Amount
   int64`; `packages/money` dinero integer math with
-  `toMinorUnits = Math.round(x*100)` (`convert.ts`); mobile keeps amounts
-  as strings with `parseMajorUnitsToMinor` as the single conversion point
-  (`apps/mobile/src/shared/lib/money/parse.ts`, per `apps/mobile/AGENTS.md`).
-  Web form state holds float major units transiently — permitted by the
-  refined boundary — converted exactly once at the mapper seam
-  (`toMinorUnits(data.amount)`): `CashflowForm.vue:53`,
-  `TransferForm.vue:64`, `CashflowEditForm.vue:64`,
+  `toMinorUnits = Math.round(x*100)` (`convert.ts`). Web form state holds
+  float major units transiently - permitted by the refined boundary -
+  converted exactly once at the mapper seam (`toMinorUnits(data.amount)`):
+  `CashflowForm.vue:53`, `TransferForm.vue:64`, `CashflowEditForm.vue:64`,
   `TransferEditForm.vue:81`, `EditAccountForm.vue:48` (loads via
-  `toMajorUnits`). The former B4 violation (unguarded `Number()` casts in
-  the mobile conflict center) was fixed 2026-08-20 — serialized money now
-  parses through a `Number.isSafeInteger`-guarded helper.
+  `toMajorUnits`). Local repositories in `@trata/local-data` store and
+  return integer minor units only.
 - **Risk if violated**: cent-level rounding errors, balance corruption,
   client/server disagreement on amounts.
 - **Current enforcement**: type systems partially (Go `int64`, TS `number`
@@ -87,7 +82,7 @@ only via local runs (Node ≥ 22), not in CI.
   HttpOnly cookie; tokens are opaque 256-bit random values; no JWTs exist
   anywhere in the stack. Decided posture (2026-08-20,
   `docs/adr/0001-auth-csrf-threat-model.md`): the same cookie session
-  serves both web and mobile; the primary CSRF control is a server-side
+  serves the web app (and any non-browser client); the primary CSRF control is a server-side
   Origin check on state-changing browser requests (Origin present → must
   match the allowlist; absent → native/non-browser passes), with
   SameSite=Lax + JSON-only + CORS allowlist as defense-in-depth; native
@@ -182,9 +177,9 @@ only via local runs (Node ≥ 22), not in CI.
   sessions, auth tokens, idempotency keys, change_log carry no version; it
   is not a universal entity version). Updates CAS via
   `UPDATE ... WHERE version = @version`; zero-row outcomes are classified
-  as NotFound (tombstoned) vs VersionConflict; clients (including mobile's
-  local repository and the sync protocol) treat version as mandatory on
-  update. Conflicts surface as REST 409 `*_VERSION_CONFLICT` on
+  as NotFound (tombstoned) vs VersionConflict; clients (the local
+  repositories in `@trata/local-data` and the sync protocol) treat version
+  as mandatory on update. Conflicts surface as REST 409 `*_VERSION_CONFLICT` on
   single-entity endpoints, while sync push reports them per-item inside
   HTTP 200 (`SYNC_VERSION_CONFLICT`) — separate batch-protocol semantics
   by design (clarified 2026-08-20).
@@ -193,14 +188,14 @@ only via local runs (Node ≥ 22), not in CI.
   classification `postgres/transactions.go:146-152`, `accounts.go:130-136`;
   status mapping `errormap.go:96-110`; spec requires `version` on all three
   PATCH bodies; TS `VERSION_CONFLICT_CODES` → `VersionConflictError`
-  (`api-errors.ts`); mobile mirrors CAS locally
-  (`packages/local-data/src/repositories/transaction.ts`).
-- **Risk if violated**: Lost updates — the sync protocol's conflict
+  (`api-errors.ts`); the local repositories mirror CAS
+  (`packages/local-data/src/repositories/transaction.ts` and peers).
+- **Risk if violated**: Lost updates - the sync protocol's conflict
   semantics and multi-device editing depend on versions.
 - **Current enforcement**: backend integration tests (optimistic
-  concurrency suite) + mobile jest tests of local CAS — local only for the
-  latter.
-- **Automated**: backend yes (CI); mobile no.
+  concurrency suite) + `@trata/local-data` vitest suites of local CAS -
+  local only for the latter.
+- **Automated**: backend yes (CI); local-data no.
 
 ### 7. Every mutation appends to `change_log` atomically with the entity write, under a per-household advisory lock
 
@@ -261,8 +256,8 @@ only via local runs (Node ≥ 22), not in CI.
   explains the never-pruned log and the bounded correctness loss for
   devices offline longer than the window); window default 90d
   (`internal/config/config.go:23`); delete-wins documented in
-  `openspec/specs/sync-protocol` and implemented in mobile conflict
-  handling.
+  `openspec/specs/sync-protocol` and implemented in the local conflict
+  handling (`packages/local-data/src/sync/conflicts.ts`).
 - **Risk if violated**: Hard deletes break change-log/tombstone-based sync
   — other devices would never learn about the deletion.
 - **Current enforcement**: repository tests cover tombstone behavior; sync
@@ -280,7 +275,8 @@ only via local runs (Node ≥ 22), not in CI.
   the stale claim was removed 2026-08-20, finding A7. The observable rule
   is UTC-instants via `time.Now().UTC()` + `time.Equal`/RFC3339.)
 - **Risk if violated**: Timezone-shifted transactions; month boundaries
-  (mobile queries by UTC day range via `monthToUtcDayRange`) would mis-bucket.
+  (the dashboard attributes transactions to the device-local calendar
+  month, `openspec/specs/web-screens`) would mis-bucket.
 - **Current enforcement**: convention; DB column types reject naive
   timestamps.
 - **Automated**: no.
@@ -306,24 +302,22 @@ only via local runs (Node ≥ 22), not in CI.
   apps — web over a Comlink worker RPC bridge) are injected at the app
   root; `packages/api` contains no imports from `apps/*` and no app
   concerns; the only sanctioned direct `apiClient` uses are the session
-  APIs (both apps) and the sync transport (both apps).
+  APIs and the sync transport.
 - **Evidence**: `packages/api/src/repository.ts` (`Repository<T,C,U>`) and
   `repositories/*.ts` extensions; web DI `app/repositories.ts`
   (provide/inject of Comlink `Remote` repositories cast to the interfaces —
   the single cast surface); the HTTP/localStorage variants and
   `VITE_REPO_VARIANT` were removed with the local-first rework (openspec
-  change `web-local-first-core`); mobile DI via React context providers in
-  `src/app/_layout.tsx`; grep confirms no `apps/` imports in packages;
-  session-exception documented in `docs/architecture/overview.md` (§Web)
-  and observable in both apps' `entities/session/api/`; sync transport
-  seams: `packages/local-data/src/sync/sync-engine.ts`
+  change `web-local-first-core`); grep confirms no `apps/` imports in
+  packages; session-exception documented in `docs/architecture/overview.md`
+  (§Web) and observable in `apps/web/src/entities/session/api/`; sync
+  transport seam: `packages/local-data/src/sync/sync-engine.ts`
   (`createApiTransport`, injected client) consumed by the web worker
-  (`apps/web/src/shared/lib/local-db/local-db-worker.ts`) and mobile's
-  `shared/lib/sync/transport.ts`.
-- **Risk if violated**: Untestable data layers; app/server coupling;
-  mobile's local-source-of-truth strategy becomes impossible.
+  (`apps/web/src/shared/lib/local-db/local-db-worker.ts`).
+- **Risk if violated**: Untestable data layers; app/server coupling; the
+  local-source-of-truth strategy becomes impossible.
 - **Current enforcement**: structure + tests (repositories tested behind
-  the interface in both apps); knip catches unused exports when run.
+  the interface in the package suites); knip catches unused exports.
 - **Automated**: no (knip and type-checks are local-only).
 
 ### 12. Shared packages are platform-agnostic: only the fetch-family of browser/RN APIs
@@ -359,13 +353,14 @@ only via local runs (Node ≥ 22), not in CI.
 
 ### 14. Apps never import `date-fns` directly; all date logic goes through a facade
 
-- **Statement**: `date-fns` appears only inside `packages/dates`; apps use
-  either that package (mobile) or web's app-local `@internationalized/date`
+- **Statement**: `date-fns` appears only inside `packages/dates`; the web
+  app uses that package or its app-local `@internationalized/date`
   facade.
 - **Evidence**: zero `from 'date-fns'` hits in `apps/web/src` and
-  `apps/mobile`; mobile has 21 non-test `@trata/dates` imports;
-  web's app-local adapter is sanctioned as **temporary** — decided
-  end-state (2026-08-20): both apps on `@trata/dates`
+  `packages/local-data/src`; 13 non-test web files and 7 `local-data`
+  files import `@trata/dates`;
+  web's app-local adapter is sanctioned as **temporary** - decided
+  end-state (2026-08-20): the web app fully on `@trata/dates`
   (decided-directions list in `docs/assumptions.md`).
 - **Risk if violated**: Duplicated locale/week-start logic diverging
   between platforms; unsanctioned direct deps defeat the facade's purpose.
@@ -374,57 +369,49 @@ only via local runs (Node ≥ 22), not in CI.
   confinement (`pkg-no-date-fns-outside-dates`).
 - **Automated**: yes (since 2026-08-20).
 
-### 15. FSD layer direction: imports point strictly downward (both apps)
+### 15. FSD layer direction: imports point strictly downward
 
-- **Statement**: In both apps the FSD layer order is
-  `app → pages → widgets → features → entities → shared` (web gained its
-  first widgets slice — `widgets/sync-status` — with the local-first
-  rework; mobile's is canonical, decided 2026-08-20).
+- **Statement**: In the web app the FSD layer order is
+  `app → pages → widgets → features → entities → shared` (the web gained
+  its first widgets slice - `widgets/sync-status` - with the local-first
+  rework; the six-layer model was decided 2026-08-20).
   `shared` MUST NOT import from entities, features, widgets, pages, or
   app; cross-layer upward imports are forbidden in general; dependencies
   point only downward. Cross-slice imports within a layer are forbidden.
   Barrel exports (`index.ts`) are required per slice. The rule is
   formulated to be mechanically enforceable — no exceptions.
-- **Evidence**: web — enforced by `apps/web/steiger.config.ts`
+- **Evidence**: enforced by `apps/web/steiger.config.ts`
   (`@feature-sliced/steiger-plugin`, fractal-FSD overrides; run via
-  `pnpm exec steiger` in `apps/web`). Audit 2026-09-01 (finding A19):
-  Steiger is red locally — one cross-slice import
-  (`widgets/mobile-shell/ui/MobileTopBar.vue:6` → `widgets/sync-status`)
-  plus a `shared/lib` grouping warning (17 modules > 15) — and is not in
-  CI, so nothing surfaced it. Mobile — rule decided 2026-08-20; all A11
-  deviations fixed 2026-08-20 (sync
-  provider composes in `src/app/_layout.tsx`, context in
-  `shared/lib/sync/sync-context.tsx`; cashflow sheets delegate to
-  page-level composition; entity barrels added) — the dependency-cruiser
-  `fsd-*` rules run with zero exclusions.
+  `pnpm --filter web lint:fsd`). Audit 2026-09-01 (finding A19) found
+  Steiger red locally and absent from CI (one cross-slice import plus a
+  `shared/lib` grouping warning); both were fixed 2026-09-05 by wiring
+  `lint:fsd` into lint and the CI `arch-check` job. Steiger is green.
 - **Risk if violated**: entangled layers make slices non-reusable and the
   DI seams meaningless; an upward import from `shared` poisons the
   foundation layer for every consumer.
-- **Current enforcement**: web — Steiger (`pnpm exec steiger`, local
-  only, not CI). Mobile — dependency-cruiser `fsd-*` rules
-  (`pnpm arch:check`, CI `arch-check` job): layer direction and
-  cross-slice, zero exclusions (`.dependency-cruiser.mobile.cjs`).
-- **Automated**: mobile yes (CI); web local only.
+- **Current enforcement**: Steiger (`pnpm --filter web lint:fsd`, CI
+  `arch-check` job).
+- **Automated**: yes (CI).
 
 ### 16. Client local data boundary: local repositories are the source of truth for offline-first clients
 
 - **Statement**: For offline-first clients, the local
   database/repositories are the source of truth for application data.
-  TanStack Query is a UI/server-state cache over local repositories, not
-  the persistence layer. Backend access for application data occurs
+  The UI query cache (Pinia Colada) is a cache over local repositories,
+  not the persistence layer. Backend access for application data occurs
   through the synchronization boundary; direct API access is limited to
   explicitly defined control-plane operations such as
   authentication/session management. Scope (clarified 2026-08-20):
-  **both clients implement this boundary** — mobile since the
-  offline-first rework, web since the local-first rework (openspec change
-  `web-local-first-core`, capability spec `openspec/specs/web-local-data`).
-- **Evidence**: mobile — providers in `src/app/_layout.tsx` always mount
-  local repositories; `shared/lib/query/query-client.ts` states "UI cache
-  ... NOT the offline store"; row+outbox single-transaction writes in
+  **the web client implements this boundary** since the local-first
+  rework (openspec change `web-local-first-core`, capability spec
+  `openspec/specs/web-local-data`); the client-side outbox and
+  per-record revision rules are specified by `openspec/specs/sync-protocol`.
+- **Evidence**: row+outbox single-transaction writes in
   `packages/local-data/src/repositories/*`; engine + transport seam in
-  `packages/local-data/src/sync/sync-engine.ts` / `createApiTransport`; ownership gate
-  `sync_meta.owner_user_id` in `use-auth.tsx:74-113`;
-  `openspec/specs/mobile-local-data` and `sync-protocol` codify it. Web —
+  `packages/local-data/src/sync/sync-engine.ts` / `createApiTransport`;
+  ownership gate `sync_meta.owner_user_id` in
+  `packages/local-data/src/sync/ownership.ts`, applied by
+  `apps/web/src/entities/session/model/use-auth-store.ts`. Web -
   the whole local-data stack (SQLite-WASM/OPFS driver, repositories,
   engine) lives in a dedicated worker
   (`apps/web/src/shared/lib/local-db/`) behind a Comlink RPC bridge with a
@@ -510,5 +497,6 @@ Per the baseline policy, these are neither invariants nor violations. All
 four baseline UNKNOWNs were resolved by decisions on 2026-08-20:
 middleware→repository edges → invariant #17; repository business rules →
 invariant #18; CSRF/auth posture → ADR-0001; tokens drift → mobile palette
-canonical (root `AGENTS.md`); locale defaults → RU product default
+canonical (root `AGENTS.md`; superseded 2026-12-02 by ADR-0009, one
+palette copy); locale defaults → RU product default
 (implementation pending). No open UNKNOWNs remain.

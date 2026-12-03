@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./css": "./src/index.css",
-    "./mobile": "./src/mobile.css"
+    "./css": "./src/index.css"
   },
   "files": [
     "src"

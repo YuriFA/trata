@@ -6,7 +6,6 @@
       "goDomainConst": "domain.SyncEntityAccount",
       "goInvalidDataMessage": "invalid account data",
       "webConflictLabelKey": "sync.conflicts.entity.account",
-      "mobileConflictLabelRu": "Счёт",
       "subjectFields": [
         "name"
       ],
@@ -90,7 +89,6 @@
       "goDomainConst": "domain.SyncEntityCategory",
       "goInvalidDataMessage": "invalid category data",
       "webConflictLabelKey": "sync.conflicts.entity.category",
-      "mobileConflictLabelRu": "Категория",
       "subjectFields": [
         "name"
       ],
@@ -178,7 +176,6 @@
       "goDomainConst": "domain.SyncEntityDebtor",
       "goInvalidDataMessage": "invalid debtor data",
       "webConflictLabelKey": "sync.conflicts.entity.debtor",
-      "mobileConflictLabelRu": "Должник",
       "subjectFields": [
         "name"
       ],
@@ -267,7 +264,6 @@
       "goDomainConst": "domain.SyncEntityDebtOperation",
       "goInvalidDataMessage": "invalid debt operation data",
       "webConflictLabelKey": "sync.conflicts.entity.debt_operation",
-      "mobileConflictLabelRu": "Долговая операция",
       "subjectFields": [],
       "row": {
         "table": "debtOperations",
@@ -360,7 +356,6 @@
       "goDomainConst": "domain.SyncEntityPlannedPayment",
       "goInvalidDataMessage": "invalid planned payment data",
       "webConflictLabelKey": "sync.conflicts.entity.planned_payment",
-      "mobileConflictLabelRu": "Плановый платёж",
       "subjectFields": [
         "name"
       ],
@@ -530,7 +525,6 @@
       "goDomainConst": "domain.SyncEntityTransaction",
       "goInvalidDataMessage": "invalid transaction data",
       "webConflictLabelKey": "sync.conflicts.entity.transaction",
-      "mobileConflictLabelRu": "Транзакция",
       "subjectFields": [
         "description"
       ],

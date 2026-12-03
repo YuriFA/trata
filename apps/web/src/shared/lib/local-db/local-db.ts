@@ -2,19 +2,22 @@
 // resolves the typed Comlink `Remote` only after the worker's ready handshake
 // (calls made before that queue behind the promise - messages posted before
 // the worker's `expose` would be lost), and publishes the boot state machine
-// (`booting` -> `ready` | `db-busy`) plus the engine's run-completion signal.
+// (`booting` -> `ready` | `db-busy` | `db-error`) plus the engine's run-completion signal.
 
 import * as Comlink from 'comlink'
 import { readonly, ref } from 'vue'
 import {
   LOCAL_DB_BUSY_SIGNAL,
+  LOCAL_DB_ERROR_SIGNAL,
   LOCAL_DB_READY_SIGNAL,
   LOCAL_DB_RUN_COMPLETE_SIGNAL,
   type LocalDbApi,
+  type LocalDbBootErrorMessage,
   type LocalDbRunCompleteMessage,
 } from './local-db-api'
 
-type LocalDbBootState = 'booting' | 'ready' | 'db-busy'
+type LocalDbBootState = 'booting' | 'ready' | 'db-busy' | 'db-error'
+const BOOT_TIMEOUT_MS = 30_000
 
 const bootState = ref<LocalDbBootState>('booting')
 
@@ -22,7 +25,7 @@ const bootState = ref<LocalDbBootState>('booting')
  * Best-effort and fire-and-forget; surfaced via `storage.estimate()` later. */
 function requestPersistentStorage(): void {
   try {
-    void navigator.storage?.persist()
+    void navigator.storage?.persist().catch(() => undefined)
   } catch {
     // A rejected request (or missing API) never blocks boot.
   }
@@ -30,22 +33,44 @@ function requestPersistentStorage(): void {
 
 const runCompleteListeners = new Set<(wroteLocalData: boolean) => void>()
 
-function boot(): Promise<LocalDbApi> {
+async function boot(): Promise<LocalDbApi> {
   requestPersistentStorage()
 
   const worker = new Worker(new URL('./local-db-worker.ts', import.meta.url), {
     type: 'module',
   })
 
-  const signal = new Promise<string>((resolve) => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.data === LOCAL_DB_READY_SIGNAL || event.data === LOCAL_DB_BUSY_SIGNAL) {
-        worker.removeEventListener('message', onMessage)
-        resolve(event.data as string)
+  const signal = new Promise<typeof LOCAL_DB_READY_SIGNAL | typeof LOCAL_DB_BUSY_SIGNAL>(
+    (resolve, reject) => {
+      const timeout = setTimeout(
+        () => fail(new Error('Local database startup timed out')),
+        BOOT_TIMEOUT_MS,
+      )
+      const onError = (event: ErrorEvent) =>
+        fail(new Error(event.message || 'Local database worker failed'))
+      const onMessage = (event: MessageEvent<string | LocalDbBootErrorMessage>) => {
+        const { data } = event
+        if (typeof data === 'object' && data?.type === LOCAL_DB_ERROR_SIGNAL) {
+          fail(new Error(data.message))
+        } else if (data === LOCAL_DB_READY_SIGNAL || data === LOCAL_DB_BUSY_SIGNAL) {
+          cleanup()
+          resolve(data)
+        }
       }
-    }
-    worker.addEventListener('message', onMessage)
-  })
+      function cleanup() {
+        clearTimeout(timeout)
+        worker.removeEventListener('message', onMessage)
+        worker.removeEventListener('error', onError)
+      }
+      function fail(error: Error) {
+        cleanup()
+        worker.terminate()
+        reject(error)
+      }
+      worker.addEventListener('message', onMessage)
+      worker.addEventListener('error', onError)
+    },
+  )
 
   return signal.then((received) => {
     if (received === LOCAL_DB_BUSY_SIGNAL) {
@@ -85,11 +110,18 @@ let apiPromise: Promise<LocalDbApi> | null = null
  * `Remote`, so calls made during boot simply await it.
  */
 export function getLocalDbApi(): Promise<LocalDbApi> {
-  apiPromise ??= boot()
+  if (!apiPromise) {
+    apiPromise = boot().catch((error: unknown) => {
+      bootState.value = 'db-error'
+      throw error
+    })
+    // Boot is started eagerly by repository DI, before any consumer awaits it.
+    void apiPromise.catch(() => undefined)
+  }
   return apiPromise
 }
 
-/** The local database boot state for the boot shell (splash / db-busy banner). */
+/** The local database boot state for the boot shell. */
 export function useLocalDbBootState() {
   return readonly(bootState)
 }

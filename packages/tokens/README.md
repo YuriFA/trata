@@ -1,35 +1,32 @@
 # @trata/tokens
 
-Design tokens as CSS - the single home of the shared palette. Two
-platform-specific copies live side by side in `src/` (dark-mode mechanics
-differ, so one literal file cannot serve both); apps import their copy and
-must not re-declare token values.
+Design tokens as CSS - the single home of the shared palette, one copy in
+`src/index.css`. The app imports it (`@import "@trata/tokens/css"` in
+`apps/web/src/style.css`) and must not re-declare token values.
 
-| Platform | File | App import | Theme mechanism |
-|---|---|---|---|
-| Web | `src/index.css` | `@import "@trata/tokens/css"` | `:root` / `.dark` + `@custom-variant dark` |
-| Mobile | `src/mobile.css` | `@import "@trata/tokens/mobile"` (from `apps/mobile/global.css`) | Uniwind `@variant light/dark` inside `@layer theme` |
+| Consumer | File | Theme mechanism |
+|---|---|---|
+| `apps/web` | `src/index.css` | `:root` / `.dark` + `@custom-variant dark` |
 
-The web copy also carries the radius tokens, the `@theme inline` sidebar
-wiring and a base layer (`border-border`, body bg/fg + Outfit font). The
-mobile copy carries `@theme` statics (px radii, single font, white/black) and
-the `shadow-card` soft-brutalist utility.
+The file carries the semantic palette (`:root` / `.dark`), the radius
+tokens, the `@theme inline` sidebar wiring and a base layer
+(`border-border`, body bg/fg + system font stack).
 
-## The two-copy contract
+## Values stay sRGB hex
 
-Keep the two copies in sync **by hand, with identical sRGB hex values** (no
-oklch, no conversion step): when changing a color, edit BOTH files with the
-same hex string. sRGB keeps the copies diff-able at a glance (they sit in the
-same directory). App entries (`apps/web/src/style.css`,
-`apps/mobile/global.css`) stay thin - no token values in apps.
+Every color is a plain sRGB hex string, with no oklch and no conversion
+step: the mechanical design tests (`apps/web/src/__tests__/design-*.test.ts`,
+`.superdesign/design-system.md` drift) diff the palette as text. A genuinely
+new color is a deliberate token change here, never a raw value in app code.
 
 ## Palette
 
-Direction: Pastel Playful Fintech with Soft-Brutalist influences - warm paper
-background, ink lines/borders, indigo primary, pastel lavender fills, plus a
-vivid brand accent palette (`brand-indigo`, `brand-violet`, `brand-lilac`,
-`brand-orange`, `brand-green`, `brand-leaf` - same value in both themes) used
-for quick-action chips and category colors on mobile.
+Direction: Warm Paper Minimal - warm paper background, ink text, deep teal
+brand primary, flat hairline borders, pastel tint accents, both light and
+dark themes. The `brand-*` accents (`brand-indigo`, `brand-violet`,
+`brand-lilac`, `brand-aliceblue`, `brand-orange`, `brand-green`,
+`brand-leaf`) are the categorical DATA palette (category colors, vivid in
+both themes), not the UI accent.
 
 ## License
 
