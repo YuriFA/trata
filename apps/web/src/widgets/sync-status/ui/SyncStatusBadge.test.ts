@@ -16,7 +16,14 @@ const status: SyncStatusSnapshot = {
   failingOperations: 0,
   lastError: null,
 }
-let engineState: SyncEngineState = { running: false, paused: false, lastRunAt: null }
+const idleState: SyncEngineState = {
+  running: false,
+  paused: false,
+  lastRunAt: null,
+  initialDownload: null,
+  lastRunOutcome: null,
+}
+let engineState = idleState
 let stateListener: (() => void) | null = null
 
 const runMock = vi.fn<(force?: boolean) => Promise<{ status: string }>>()
@@ -96,7 +103,7 @@ describe('SyncStatusBadge', () => {
     status.unresolvedConflicts = 0
     status.failingOperations = 0
     status.lastError = null
-    engineState = { running: false, paused: false, lastRunAt: null }
+    engineState = idleState
     runMock.mockReset().mockResolvedValue({ status: 'completed' })
     stateListener = null
   })
@@ -120,14 +127,14 @@ describe('SyncStatusBadge', () => {
 
   it('shows the running state while a cycle is in flight', async () => {
     const wrapper = await mountAuthenticated()
-    pushEngineState({ running: true, paused: false, lastRunAt: null })
+    pushEngineState({ ...idleState, running: true })
     await flushPromises()
     expect(wrapper.find('[data-testid="sync-status-running"]').exists()).toBe(true)
   })
 
   it('shows the paused state after a 401', async () => {
     const wrapper = await mountAuthenticated()
-    pushEngineState({ running: false, paused: true, lastRunAt: null })
+    pushEngineState({ ...idleState, paused: true })
     await flushPromises()
     expect(wrapper.find('[data-testid="sync-status-paused"]').exists()).toBe(true)
   })
@@ -160,7 +167,7 @@ describe('SyncStatusBadge', () => {
     status.pendingOperations = 5
     status.failingOperations = 1
     status.lastError = 'CATEGORY_IN_USE: category has transactions'
-    pushEngineState({ running: false, paused: true, lastRunAt: null })
+    pushEngineState({ ...idleState, paused: true })
     const wrapper = await mountAuthenticated()
 
     expect(wrapper.find('[data-testid="sync-status-failing"]').exists()).toBe(true)

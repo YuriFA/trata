@@ -3,9 +3,8 @@ import { test, expect } from '@playwright/test'
 // Airplane-mode recovery (web-offline-resilience design D3): a network-failed
 // session restore is recoverable - the `online` event retries it in place, so
 // a signed-in user who starts the app offline gets their session back when
-// connectivity returns, without a manual reload. Backendless: /api/auth/me is
-// route-mocked, everything else hits the dev proxy (which 500s harmlessly -
-// the sync engine treats it as a transport failure).
+// connectivity returns, without a manual reload. Mock auth and sync so
+// the initial download finishes before the offline reload.
 
 // The mocked authenticated user for /api/auth/me.
 const ME = {
@@ -24,18 +23,29 @@ const API_URL = /^[a-z]+:\/\/[^/]+\/api\//
 test('a network-failed restore recovers when connectivity returns', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('BudgetTracker:locale', 'en'))
 
-  // 'up' serves the session, 'down' fails instantly (airplane mode).
-  // Everything else under /api is blackholed: a real local backend (docker
-  // compose on :8080) would 401 the household/sync probes - and every 401
-  // clears the session through the unauthorized interceptor. A hanging
-  // request parks the household gate (sync skips) without any 401s.
   let backend: 'up' | 'down' = 'up'
   await page.route(API_URL, (route) => {
-    if (!route.request().url().includes('/api/auth/me')) {
-      return new Promise<void>(() => {})
+    if (backend === 'down') return route.abort('connectionreset')
+    switch (new URL(route.request().url()).pathname) {
+      case '/api/auth/me':
+        return route.fulfill({ json: ME })
+      case '/api/household':
+        return route.fulfill({
+          json: {
+            id: '22222222-2222-4222-8222-222222222222',
+            createdAt: ME.createdAt,
+            currency: 'RUB',
+            name: 'Home',
+            members: [],
+          },
+        })
+      case '/api/sync/pull':
+        return route.fulfill({ json: { changes: [], nextCursor: null } })
+      case '/api/config/push':
+        return route.fulfill({ json: { enabled: false, vapidPublicKey: '' } })
+      default:
+        return route.abort('connectionreset')
     }
-    if (backend === 'up') return route.fulfill({ json: ME })
-    return route.abort('connectionreset')
   })
 
   // Online: the restore authenticates and binds the local owner.

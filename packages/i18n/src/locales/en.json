@@ -673,7 +673,18 @@
     "loading": "Loading…",
     "busyTitle": "The app is already open in another tab",
     "busyDescription": "Local data can only be opened in one tab at a time. Close the other tab, then reload this page.",
+    "dbErrorTitle": "Could not open local storage",
+    "dbErrorDescription": "Reload the page to try opening your data again.",
     "reload": "Reload page"
+  },
+  "initialDownload": {
+    "title": "Downloading your data",
+    "description": "Keep this page open while we save your data for offline use.",
+    "progress": "Records downloaded: {count}",
+    "failedTitle": "Could not download your data",
+    "failedDescription": "Check your connection and try again. Signing out keeps the data already saved on this device.",
+    "sessionExpired": "Sign out and sign in again to continue the download.",
+    "retry": "Retry"
   },
   "sync": {
     "status": {

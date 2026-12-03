@@ -33,7 +33,7 @@ import {
 } from '../schema'
 import { enqueueOperation } from '../outbox'
 import { rowToPayload, type EntityRow } from './sync-data'
-import { setLastHousehold, setPullCursor } from './sync-meta'
+import { clearInitialPullProgress, setLastHousehold, setPullCursor } from './sync-meta'
 
 /**
  * Rebases the local database for operation against `householdId` (design
@@ -72,6 +72,7 @@ export function rebaseLocalDataForHousehold(db: LocalDatabase, householdId: stri
     regenerateAsCreates(tx, 'planned_payment', tx.select().from(plannedPayments).all())
 
     setPullCursor(tx, 0)
+    clearInitialPullProgress(tx)
     setLastHousehold(tx, householdId)
   })
 }

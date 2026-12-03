@@ -70,6 +70,8 @@ import {
   LAST_SYNCED_AT_KEY,
   getPullCursor,
   getMetaValue,
+  readInitialDownload,
+  recordInitialPullPage,
   setMetaValue,
   setPullCursor,
 } from './sync-meta'
@@ -116,12 +118,18 @@ export interface SyncRunOutcome {
   pulled: number
   /** Conflicts newly recorded this run (push + pull). */
   conflicts: number
+  /** Whether this run saved the terminal pull page. */
+  pullCaughtUp: boolean
+  /** Durable completion for the current database, independent of this run. */
+  initialPullComplete: boolean
 }
 
 export interface SyncEngineState {
   running: boolean
   paused: boolean
   lastRunAt: string | null
+  initialDownload: ReturnType<typeof readInitialDownload> | null
+  lastRunOutcome: SyncRunOutcome | null
 }
 
 /** Server caps a push batch at 100 operations; stay comfortably below. */
@@ -206,6 +214,7 @@ export function createSyncEngine(options: SyncEngineOptions) {
   let running = false
   let rerunQueued = false
   let paused = false
+  let lastRunOutcome: SyncRunOutcome | null = null
   /** Whether the current run wrote local rows (drives the completion signal). */
   let runWroteLocalData = false
   const listeners = new Set<() => void>()
@@ -219,6 +228,8 @@ export function createSyncEngine(options: SyncEngineOptions) {
       running,
       paused,
       lastRunAt: getMetaValue(db, LAST_SYNCED_AT_KEY),
+      initialDownload: readInitialDownload(db),
+      lastRunOutcome,
     }
   }
 
@@ -715,32 +726,42 @@ export function createSyncEngine(options: SyncEngineOptions) {
         return
       }
 
-      db.transaction((tx) => {
+      const caughtUp = page.nextCursor === null
+      const progressChanged = db.transaction((tx) => {
         for (const change of page.changes) applyPullChange(tx, change, outcome)
         // nextCursor is null when caught up: advance to the last applied seq.
-        const lastChange = page.changes.length > 0 ? page.changes[page.changes.length - 1] : undefined
+        const lastChange =
+          page.changes.length > 0 ? page.changes[page.changes.length - 1] : undefined
         const next = page.nextCursor ?? (lastChange ? lastChange.seq : cursor)
         setPullCursor(tx, next)
+        return recordInitialPullPage(tx, page.changes.length, caughtUp)
       })
       outcome.pulled += page.changes.length
+      outcome.pullCaughtUp = caughtUp
 
-      if (page.nextCursor === null) return
+      if (caughtUp) return
+      if (progressChanged) emit()
     }
   }
 
   async function run(runOptions: { force?: boolean } = {}): Promise<SyncRunOutcome> {
-    if (paused) {
-      return { status: 'paused', pushed: 0, pulled: 0, conflicts: 0 }
+    const outcome: SyncRunOutcome = {
+      status: paused ? 'paused' : 'completed',
+      pushed: 0,
+      pulled: 0,
+      conflicts: 0,
+      pullCaughtUp: false,
+      initialPullComplete: readInitialDownload(db).complete,
     }
+    if (paused) return outcome
     if (running) {
       rerunQueued = true
-      return { status: 'completed', pushed: 0, pulled: 0, conflicts: 0 }
+      return outcome
     }
 
     running = true
     emit()
     runWroteLocalData = false
-    const outcome: SyncRunOutcome = { status: 'completed', pushed: 0, pulled: 0, conflicts: 0 }
 
     try {
       const pushClean = await pushPhase(runOptions.force === true, outcome)
@@ -749,6 +770,8 @@ export function createSyncEngine(options: SyncEngineOptions) {
       if (pushClean && !paused) await pullPhase(outcome)
       if (!paused) setMetaValue(db, LAST_SYNCED_AT_KEY, now().toISOString())
     } finally {
+      outcome.initialPullComplete = readInitialDownload(db).complete
+      lastRunOutcome = outcome
       running = false
       emit()
       // Fires after EVERY cycle (also no-ops and failures): sync status may
@@ -771,10 +794,16 @@ export function createSyncEngine(options: SyncEngineOptions) {
     emit()
   }
 
+  function notifyDataReset(): void {
+    lastRunOutcome = null
+    emit()
+  }
+
   return {
     run,
     resume,
     getState,
+    notifyDataReset,
     subscribe(listener: () => void): () => void {
       listeners.add(listener)
       return () => listeners.delete(listener)

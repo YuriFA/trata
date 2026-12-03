@@ -32,6 +32,8 @@ interface SyncControllerOptions {
 
 export interface SyncController {
   engineState: Readonly<Ref<SyncEngineState>>
+  /** The household check prevented the last attempt from starting. */
+  runSkipped: Readonly<Ref<boolean>>
   /** Manual refresh: bypasses backoff and runs a full cycle now. */
   runNow(force?: boolean): void
   /** Whether the global conflict center dialog is open (the badge toggles it). */
@@ -45,20 +47,40 @@ export function provideSyncController(options: SyncControllerOptions): SyncContr
   const queryCache = useQueryCache()
   const mutationCache = useMutationCache()
 
-  const engineState = ref<SyncEngineState>({ running: false, paused: false, lastRunAt: null })
+  const engineState = ref<SyncEngineState>({
+    running: false,
+    paused: false,
+    lastRunAt: null,
+    initialDownload: null,
+    lastRunOutcome: null,
+  })
+  const runSkipped = ref(false)
   const conflictsOpen = ref(false)
 
   const policy = createSyncRunPolicy({
     // The engine lives in the local-db worker behind the Comlink bridge whose
     // signature is run(force?) - normalize to the policy's options object.
     engine: {
-      run: (runOptions) => getLocalDbApi().then((api) => api.sync.run(runOptions?.force === true)),
+      async run(runOptions) {
+        try {
+          const api = await getLocalDbApi()
+          runSkipped.value = false
+          await api.sync.run(runOptions?.force === true)
+        } catch {
+          // BootGate handles boot failures; the engine publishes failed runs.
+        }
+      },
       resume: () => {
-        void getLocalDbApi().then((api) => api.sync.resume())
+        void getLocalDbApi()
+          .then((api) => api.sync.resume())
+          .catch(() => undefined)
       },
     },
     isAuthenticated: options.isAuthenticated,
     ensureHouseholdCurrent: options.ensureHouseholdCurrent,
+    onRunSkipped: () => {
+      runSkipped.value = true
+    },
     invalidateKeys: (keys) => {
       for (const key of keys) {
         void queryCache.invalidateQueries({ key: [...key] as EntryKey })
@@ -71,7 +93,10 @@ export function provideSyncController(options: SyncControllerOptions): SyncContr
   // into the policy (login resumes + kicks the engine; anonymous never runs).
   const stopAuthWatch = watch(
     options.isAuthenticated,
-    (authenticated) => policy.notifyAuthChange(authenticated),
+    (authenticated) => {
+      runSkipped.value = false
+      policy.notifyAuthChange(authenticated)
+    },
     { immediate: true },
   )
 
@@ -112,21 +137,27 @@ export function provideSyncController(options: SyncControllerOptions): SyncContr
   ]
 
   let disposed = false
-  void getLocalDbApi().then(async (api) => {
-    const unsubscribe = await api.sync.subscribe(
-      proxy(() => {
-        void api.sync.getState().then((state) => {
-          engineState.value = state
-        })
-      }),
-    )
-    if (disposed) {
-      void unsubscribe()
-      return
-    }
-    engineState.value = await api.sync.getState()
-    cleanups.push(() => void unsubscribe())
-  })
+  void getLocalDbApi()
+    .then(async (api) => {
+      const unsubscribe = await api.sync.subscribe(
+        proxy(() => {
+          void api.sync
+            .getState()
+            .then((state) => {
+              if (!disposed) engineState.value = state
+            })
+            .catch(() => undefined)
+        }),
+      )
+      if (disposed) {
+        void unsubscribe()
+        return
+      }
+      cleanups.push(() => void unsubscribe())
+      const state = await api.sync.getState()
+      if (!disposed) engineState.value = state
+    })
+    .catch(() => undefined)
 
   // AppShell hosts the controller for the app's whole lifetime, but stay
   // correct if the hosting scope is ever disposed: flagging first lets the
@@ -138,6 +169,7 @@ export function provideSyncController(options: SyncControllerOptions): SyncContr
 
   const controller: SyncController = {
     engineState,
+    runSkipped,
     runNow: (force = false) => policy.runNow(force),
     conflictsOpen,
   }

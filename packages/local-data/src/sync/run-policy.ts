@@ -49,6 +49,8 @@ export interface SyncRunPolicyOptions {
    * retried at the next session boundary. Omitting it makes the gate a no-op.
    */
   ensureHouseholdCurrent?(): Promise<void>
+  /** A run could not start because household membership was unavailable. */
+  onRunSkipped?(reason: 'household-check-failed'): void
   /** Applies the policy's invalidation decisions to the app's query cache. */
   invalidateKeys(keys: readonly (readonly string[])[]): void
   /**
@@ -122,9 +124,12 @@ export function createSyncRunPolicy(options: SyncRunPolicyOptions): SyncRunPolic
     if (recheck || !householdCurrent) {
       // Unknown or stale household currency: never run without the check -
       // a rejected (offline) check skips this run; the next boundary retries.
-      if (!(await runHouseholdCheck())) return
+      if (!(await runHouseholdCheck())) {
+        if (!disposed && isAuthenticated()) options.onRunSkipped?.('household-check-failed')
+        return
+      }
     }
-    void engine.run({ force })
+    if (!disposed && isAuthenticated()) void engine.run({ force })
   }
 
   function schedule(delayMs: number, recheck: boolean): void {

@@ -2,7 +2,7 @@
 // and the full local wipe used when a different user takes over the device
 // (design D9). KV-shaped so no migration is ever needed for new keys.
 
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, isNull } from 'drizzle-orm'
 import type { LocalDatabase, LocalTransaction } from '../types'
 import {
   accounts,
@@ -20,6 +20,8 @@ type DbLike = LocalDatabase | LocalTransaction
 
 const OWNER_USER_ID_KEY = 'owner_user_id'
 const PULL_CURSOR_KEY = 'pull_cursor'
+const INITIAL_DOWNLOAD_KEY = 'initial_download'
+const INITIAL_PULL_PROGRESS_KEY = 'initial_pull_progress'
 const LAST_HOUSEHOLD_KEY = 'last_household'
 export const LAST_SYNCED_AT_KEY = 'last_synced_at'
 
@@ -53,6 +55,43 @@ export function getPullCursor(db: DbLike): number {
 
 export function setPullCursor(db: DbLike, cursor: number): void {
   setMetaValue(db, PULL_CURSOR_KEY, cursor.toString())
+}
+
+/** Classify once before web authentication or the first pull can write data. */
+export function initializeInitialDownload(db: LocalDatabase): void {
+  if (getMetaValue(db, INITIAL_DOWNLOAD_KEY) !== null) return
+
+  const hasLegacyData =
+    getOwnerUserId(db) !== null &&
+    [accounts, categories, transactions, debtors, debtOperations, plannedPayments].some((table) =>
+      db.select({ id: table.id }).from(table).where(isNull(table.deletedAt)).limit(1).get(),
+    )
+  setMetaValue(db, INITIAL_DOWNLOAD_KEY, hasLegacyData ? 'legacy-available' : 'pending')
+}
+
+export function readInitialDownload(db: DbLike) {
+  const state = getMetaValue(db, INITIAL_DOWNLOAD_KEY)
+  return {
+    complete: state === 'complete',
+    legacyDataAvailable: state === 'legacy-available',
+    pulled: Number(getMetaValue(db, INITIAL_PULL_PROGRESS_KEY) ?? 0),
+  }
+}
+
+export function recordInitialPullPage(db: DbLike, changeCount: number, caughtUp: boolean): boolean {
+  const initialDownload = readInitialDownload(db)
+  if (initialDownload.complete) return false
+  if (caughtUp) {
+    setMetaValue(db, INITIAL_DOWNLOAD_KEY, 'complete')
+    clearInitialPullProgress(db)
+  } else {
+    setMetaValue(db, INITIAL_PULL_PROGRESS_KEY, String(initialDownload.pulled + changeCount))
+  }
+  return true
+}
+
+export function clearInitialPullProgress(db: DbLike): void {
+  db.delete(syncMeta).where(eq(syncMeta.key, INITIAL_PULL_PROGRESS_KEY)).run()
 }
 
 /**
@@ -111,7 +150,10 @@ export function wipeLocalDataInTx(tx: LocalTransaction): void {
         PULL_CURSOR_KEY,
         LAST_SYNCED_AT_KEY,
         LAST_HOUSEHOLD_KEY,
+        INITIAL_PULL_PROGRESS_KEY,
       ]),
     )
     .run()
+  // Mark the database as known, so a later partial pull cannot qualify as legacy data.
+  setMetaValue(tx, INITIAL_DOWNLOAD_KEY, 'pending')
 }
